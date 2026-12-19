@@ -1,8 +1,8 @@
-﻿name: Auto-Update Mega Brain Analytics (A cada 3h)
+﻿name: Auto-Update Mega Brain Analytics (A cada 2h)
 
 on:
   schedule:
-    - cron: "0 */3 * * *"
+    - cron: "0 */2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -48,3 +48,4 @@ jobs:
           git config user.email "analytics@megabrain.local"
           git add dashboard_data.json
           git diff --cached --quiet || (git commit -m "chore: atualiza analytics e veredito do Juiz" && git push)
+
