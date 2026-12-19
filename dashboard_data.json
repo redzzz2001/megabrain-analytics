@@ -1,13 +1,13 @@
 {
-  "updated_at": "19/12/2026 10:21 (Brasília)",
+  "updated_at": "19/12/2026 11:00 (Brasília)",
   "totals": {
     "channels_connected": 6,
     "channels_total": 6,
-    "subscribers": 11,
-    "views": 315,
-    "likes": 16,
-    "comments": 0,
-    "videos": 2,
+    "subscribers": 12,
+    "views": 453,
+    "likes": 21,
+    "comments": 1,
+    "videos": 4,
     "avg_engagement_pct": 5.08
   },
   "best_video_overall": {
@@ -22,10 +22,10 @@
     "publish_at": null,
     "privacy": "public",
     "duration_sec": 66,
-    "views": 205,
-    "likes": 7,
-    "comments": 0,
-    "engagement_pct": 3.41
+    "views": 265,
+    "likes": 9,
+    "comments": 1,
+    "engagement_pct": 4.15
   },
   "channels": [
     {
@@ -55,12 +55,12 @@
       "color": "#f59e0b",
       "connected": true,
       "avatar": "https://yt3.ggpht.com/jpFfFS6eDdiE_BxUsC1FsYMQ-KWJeczLYPiu-wFQkDgcqWKyYcWw26S7zPLI1e1uXwPVBQaVFIc=s240-c-k-c0x00ffffff-no-rj",
-      "subscribers": 3,
-      "total_views": 205,
-      "video_count": 1,
-      "total_likes": 7,
-      "total_comments": 0,
-      "avg_engagement_pct": 3.41,
+      "subscribers": 4,
+      "total_views": 265,
+      "video_count": 2,
+      "total_likes": 9,
+      "total_comments": 1,
+      "avg_engagement_pct": 4.15,
       "best_video": {
         "id": "4h1qhRYpTh4",
         "channel_key": "pt-BR",
@@ -73,10 +73,10 @@
         "publish_at": null,
         "privacy": "public",
         "duration_sec": 66,
-        "views": 205,
-        "likes": 7,
-        "comments": 0,
-        "engagement_pct": 3.41
+        "views": 265,
+        "likes": 9,
+        "comments": 1,
+        "engagement_pct": 4.15
       },
       "videos": [
         {
@@ -91,10 +91,27 @@
           "publish_at": null,
           "privacy": "public",
           "duration_sec": 66,
-          "views": 205,
-          "likes": 7,
+          "views": 265,
+          "likes": 9,
+          "comments": 1,
+          "engagement_pct": 4.15
+        },
+        {
+          "id": "Drf6nQkzSz8",
+          "channel_key": "pt-BR",
+          "channel_name": "E se...",
+          "channel_color": "#f59e0b",
+          "title": "E se cada PALAVRA valesse 100 reais?",
+          "url": "https://youtu.be/Drf6nQkzSz8",
+          "thumbnail": "https://i9.ytimg.com/vi/Drf6nQkzSz8/hqdefault.jpg?sqp=CLSZmtkG&rs=AOn4CLAM81jBC-zqx1uzBIoUQnJ_dJus7A",
+          "published_at": "2026-12-19T13:37:25Z",
+          "publish_at": "2026-12-20T15:00:00Z",
+          "privacy": "private",
+          "duration_sec": 68,
+          "views": 0,
+          "likes": 0,
           "comments": 0,
-          "engagement_pct": 3.41
+          "engagement_pct": 0.0
         }
       ]
     },
@@ -126,11 +143,11 @@
       "connected": true,
       "avatar": "https://yt3.ggpht.com/kjNACZUjHLUkAGVjER-HvBmXuZQftDhsSoGXFG5c2RoctNinICw8pJji4H0h_SHga18NPSQvTA=s240-c-k-c0x00ffffff-no-rj",
       "subscribers": 2,
-      "total_views": 110,
-      "video_count": 1,
-      "total_likes": 9,
+      "total_views": 188,
+      "video_count": 2,
+      "total_likes": 12,
       "total_comments": 0,
-      "avg_engagement_pct": 8.18,
+      "avg_engagement_pct": 6.38,
       "best_video": {
         "id": "Bg-wtQdtwD0",
         "channel_key": "pt-BR-reddit",
@@ -143,10 +160,10 @@
         "publish_at": null,
         "privacy": "public",
         "duration_sec": 114,
-        "views": 110,
-        "likes": 9,
+        "views": 188,
+        "likes": 12,
         "comments": 0,
-        "engagement_pct": 8.18
+        "engagement_pct": 6.38
       },
       "videos": [
         {
@@ -161,10 +178,27 @@
           "publish_at": null,
           "privacy": "public",
           "duration_sec": 114,
-          "views": 110,
-          "likes": 9,
+          "views": 188,
+          "likes": 12,
           "comments": 0,
-          "engagement_pct": 8.18
+          "engagement_pct": 6.38
+        },
+        {
+          "id": "3P9DvRgqfJ0",
+          "channel_key": "pt-BR-reddit",
+          "channel_name": "Rei Do Reddit",
+          "channel_color": "#a855f7",
+          "title": "Minha cunhada roubou meu vestido de noiva e se arrependeu",
+          "url": "https://youtu.be/3P9DvRgqfJ0",
+          "thumbnail": "https://i9.ytimg.com/vi/3P9DvRgqfJ0/hqdefault.jpg?sqp=CLSZmtkG&rs=AOn4CLBA3gzpbzFIQfM8AmqdkK0ltJNTzg",
+          "published_at": "2026-12-19T13:42:00Z",
+          "publish_at": "2026-12-19T19:37:00Z",
+          "privacy": "private",
+          "duration_sec": 86,
+          "views": 0,
+          "likes": 0,
+          "comments": 0,
+          "engagement_pct": 0.0
         }
       ]
     },
@@ -218,10 +252,10 @@
       "publish_at": null,
       "privacy": "public",
       "duration_sec": 66,
-      "views": 205,
-      "likes": 7,
-      "comments": 0,
-      "engagement_pct": 3.41
+      "views": 265,
+      "likes": 9,
+      "comments": 1,
+      "engagement_pct": 4.15
     },
     {
       "id": "Bg-wtQdtwD0",
@@ -235,39 +269,119 @@
       "publish_at": null,
       "privacy": "public",
       "duration_sec": 114,
-      "views": 110,
-      "likes": 9,
+      "views": 188,
+      "likes": 12,
       "comments": 0,
-      "engagement_pct": 8.18
+      "engagement_pct": 6.38
+    },
+    {
+      "id": "3P9DvRgqfJ0",
+      "channel_key": "pt-BR-reddit",
+      "channel_name": "Rei Do Reddit",
+      "channel_color": "#a855f7",
+      "title": "Minha cunhada roubou meu vestido de noiva e se arrependeu",
+      "url": "https://youtu.be/3P9DvRgqfJ0",
+      "thumbnail": "https://i9.ytimg.com/vi/3P9DvRgqfJ0/hqdefault.jpg?sqp=CLSZmtkG&rs=AOn4CLBA3gzpbzFIQfM8AmqdkK0ltJNTzg",
+      "published_at": "2026-12-19T13:42:00Z",
+      "publish_at": "2026-12-19T19:37:00Z",
+      "privacy": "private",
+      "duration_sec": 86,
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "engagement_pct": 0.0
+    },
+    {
+      "id": "Drf6nQkzSz8",
+      "channel_key": "pt-BR",
+      "channel_name": "E se...",
+      "channel_color": "#f59e0b",
+      "title": "E se cada PALAVRA valesse 100 reais?",
+      "url": "https://youtu.be/Drf6nQkzSz8",
+      "thumbnail": "https://i9.ytimg.com/vi/Drf6nQkzSz8/hqdefault.jpg?sqp=CLSZmtkG&rs=AOn4CLAM81jBC-zqx1uzBIoUQnJ_dJus7A",
+      "published_at": "2026-12-19T13:37:25Z",
+      "publish_at": "2026-12-20T15:00:00Z",
+      "privacy": "private",
+      "duration_sec": 68,
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "engagement_pct": 0.0
     }
   ],
+  "growth_by_channel": {
+    "E se...": {
+      "manha_06_12": 0,
+      "tarde_12_18": 0,
+      "noite_18_24": 0
+    },
+    "Rei Do Reddit": {
+      "manha_06_12": 0,
+      "tarde_12_18": 0,
+      "noite_18_24": 0
+    }
+  },
   "judge": {
-    "verdict_headline": "Início operacional lento com validação inicial de nichos de curiosidade e histórias.",
+    "verdict_headline": "Rede em estágio embrionário com tração inicial promissora em nichos de curiosidade e histórias.",
     "champion_channel": "Rei Do Reddit",
     "score_network": 35,
     "winning_patterns": [
       "Narrativas de conflito interpessoal (Reddit)",
       "Cenários hipotéticos de alto impacto (E se...)",
-      "Alta taxa de engajamento em vídeos curtos com ganchos fortes"
+      "Engajamento superior em vídeos com mais de 60 segundos"
     ],
     "avoid_patterns": [
-      "Canais sem nenhum conteúdo publicado",
-      "Vídeos com duração superior a 60 segundos (reduzir para otimizar retenção)"
+      "Canais inativos sem conteúdo publicado",
+      "Vídeos privados que não geram métricas de distribuição"
     ],
-    "next_week_directives": "Priorizar a publicação imediata de pelo menos um vídeo em cada canal inativo. Ajustar roteiros para que o gancho inicial ocorra nos primeiros 3 segundos e a duração total fique abaixo de 60 segundos.",
+    "next_week_directives": "Priorizar a publicação de vídeos em todos os canais conectados para coletar dados de retenção. Focar em ganchos (hooks) nos primeiros 3 segundos para aumentar o CTR e o engajamento.",
     "action_items": [
-      "Publicar 1 vídeo em cada canal zerado até quarta-feira",
-      "Reduzir duração dos vídeos de 'Rei do Reddit' e 'E se...' para menos de 60s",
-      "Implementar CTA (chamada para ação) nos roteiros para aumentar comentários"
+      "Ativar imediatamente a publicação nos 4 canais parados",
+      "Aumentar a frequência de postagem para 1 vídeo diário por canal",
+      "Testar variações de títulos focados em curiosidade extrema"
     ],
     "per_channel": {
-      "CORPO EXPLICADO": "Inativo. Necessário subir o primeiro vídeo de anatomia curiosa imediatamente.",
-      "E se...": "Bom desempenho inicial, mas reduza a duração de 66s para menos de 60s para manter o alcance.",
-      "Manual Do Perigo": "Inativo. Iniciar produção com temas de sobrevivência ou curiosidades de risco.",
-      "Rei Do Reddit": "Campeão de engajamento. Mantenha o estilo de história, mas encurte o vídeo para maximizar a retenção.",
-      "JOGADA BILIONÁRIA": "Inativo. Iniciar produção focada em curiosidades sobre dinheiro e negócios.",
-      "ISSO ACONTECEU": "Inativo. Iniciar produção com fatos virais ou bizarros."
+      "CORPO EXPLICADO": "Inativo. Necessário publicar o primeiro conteúdo para validar o nicho.",
+      "E se...": "Bom desempenho inicial. Manter o foco em cenários hipotéticos de alto valor.",
+      "Manual Do Perigo": "Inativo. Iniciar produção de conteúdo focado em situações de risco.",
+      "Rei Do Reddit": "Melhor engajamento da rede. Continuar com histórias de conflito pessoal.",
+      "JOGADA BILIONÁRIA": "Inativo. Iniciar produção de conteúdo sobre finanças e estratégias.",
+      "ISSO ACONTECEU": "Inativo. Iniciar produção de fatos curiosos ou virais."
     },
-    "updated_at": "19/12/2026 10:21"
+    "recommended_schedules": {
+      "pt-BR-corpo": {
+        "hour": 10,
+        "minute": 30,
+        "reason": "Horário de despertar de interesse em temas educativos."
+      },
+      "pt-BR": {
+        "hour": 10,
+        "minute": 0,
+        "reason": "Janela de início de navegação matinal."
+      },
+      "pt-BR-sobreviver": {
+        "hour": 15,
+        "minute": 0,
+        "reason": "Pico de busca por entretenimento durante a tarde."
+      },
+      "pt-BR-reddit": {
+        "hour": 16,
+        "minute": 30,
+        "reason": "Horário de alta retenção para histórias narrativas."
+      },
+      "pt-BR-negocios": {
+        "hour": 17,
+        "minute": 0,
+        "reason": "Fim do expediente, momento de busca por crescimento."
+      },
+      "pt-BR-real": {
+        "hour": 18,
+        "minute": 0,
+        "reason": "Horário nobre de consumo de Shorts no Brasil."
+      }
+    },
+    "updated_at": "19/12/2026 11:00",
+    "mode": "observation",
+    "min_data_rule": "2/5 vídeos com views | 453/500 views"
   }
 }
