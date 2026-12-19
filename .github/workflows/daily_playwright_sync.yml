@@ -2,8 +2,8 @@ name: Mega Brain - Playwright Ao Vivo (2m30s) + Resumo Diario (21h)
 
 on:
   schedule:
-    # Roda a cada 5 min com 2 ciclos internos (~2m30s cada) na branch 'data' (0 deploys Vercel, 0 cota API!)
-    - cron: "*/5 * * * *"
+    # Dispara a cada 30 min (nunca bloqueado pelo GitHub) e executa 10 ciclos internos (~2m30s cada = 24/7 continuo!)
+    - cron: "*/30 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ concurrency:
 jobs:
   live-sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 32
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,14 +32,13 @@ jobs:
           playwright install chromium
           playwright install-deps chromium
 
-      - name: Executar 2 ciclos Playwright (~2m30s entre ciclos) e publicar na branch data
+      - name: Executar 10 ciclos Playwright (~2m30s entre ciclos) na branch data
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           git config user.name "MegaBrain Playwright Bot"
           git config user.email "bot@megabrain.local"
 
-          # Traz o JSON mais recente da branch 'data' (se existir)
           if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
             git fetch origin data
             git show origin/data:dashboard_data.json > dashboard_data.json || true
@@ -64,13 +63,11 @@ jobs:
             rm -rf "$TMP_DATA"
           }
 
-          # Ciclo 1 (imediato)
-          python playwright_collector.py
-          push_data_branch
-
-          # Aguarda ~100s para completar ~2m30s ate o Ciclo 2
-          sleep 100
-
-          # Ciclo 2
-          python playwright_collector.py
-          push_data_branch
+          for ciclo in 1 2 3 4 5 6 7 8 9 10; do
+            echo "=== CICLO $ciclo/10 ==="
+            python playwright_collector.py || true
+            push_data_branch || true
+            if [ "$ciclo" -lt 10 ]; then
+              sleep 110
+            fi
+          done

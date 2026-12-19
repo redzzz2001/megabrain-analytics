@@ -469,7 +469,8 @@
 
     document.getElementById("sortSelect").addEventListener("change", renderAll);
 
-    const LIVE_DATA_URL = "https://raw.githubusercontent.com/redzzz2001/megabrain-analytics/data/dashboard_data.json";
+    const LIVE_API_URL = "https://api.github.com/repos/redzzz2001/megabrain-analytics/contents/dashboard_data.json?ref=data";
+    const LIVE_RAW_URL = "https://raw.githubusercontent.com/redzzz2001/megabrain-analytics/data/dashboard_data.json";
     let nextRefreshAt = Date.now() + 150000;
     let isFetching = false;
 
@@ -477,7 +478,13 @@
       if (isFetching) return;
       isFetching = true;
       try {
-        let res = await fetch(LIVE_DATA_URL + "?t=" + Date.now(), { cache: "no-store" });
+        let res = await fetch(LIVE_API_URL + "&t=" + Date.now(), {
+          headers: { "Accept": "application/vnd.github.v3.raw" },
+          cache: "no-store"
+        });
+        if (!res.ok) {
+          res = await fetch(LIVE_RAW_URL + "?t=" + Date.now(), { cache: "no-store" });
+        }
         if (!res.ok) {
           res = await fetch("dashboard_data.json?t=" + Date.now(), { cache: "no-store" });
         }

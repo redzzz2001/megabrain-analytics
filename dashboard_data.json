@@ -1,6 +1,6 @@
 {
-  "updated_at": "19/12/2026 15:02:36 (Brasília)",
-  "updated_at_ts": 1797703358,
+  "updated_at": "19/12/2026 16:23 (Brasília)",
+  "updated_at_ts": 1797714387,
   "refresh_interval_sec": 150,
   "totals": {
     "channels_connected": 6,
@@ -9,7 +9,7 @@
     "views": 1140,
     "likes": 35,
     "comments": 1,
-    "videos": 4,
+    "videos": 5,
     "avg_engagement_pct": 3.16
   },
   "daily_summary": {
@@ -138,7 +138,7 @@
       "avatar": "https://yt3.ggpht.com/crzWgCBko3CBAMFgrlrjbXF5MOaxo6GCBZr6ZIjmI9qn6heu2w8Bx--KXGS9dN63qv6Ph8lQiA=s240-c-k-c0x00ffffff-no-rj",
       "subscribers": 1,
       "total_views": 0,
-      "video_count": 2,
+      "video_count": 3,
       "total_likes": 0,
       "total_comments": 0,
       "avg_engagement_pct": 0.0,
@@ -193,6 +193,23 @@
           "channel_key": "pt-BR-sobreviver",
           "channel_name": "Manual Do Perigo",
           "channel_color": "#eab308"
+        },
+        {
+          "id": "Ix1I1vji2nQ",
+          "channel_key": "pt-BR-sobreviver",
+          "channel_name": "Manual Do Perigo",
+          "channel_color": "#eab308",
+          "title": "O que fazer se o elevador despencar? (Não pule!)",
+          "url": "https://youtu.be/Ix1I1vji2nQ",
+          "thumbnail": "https://i.ytimg.com/vi/Ix1I1vji2nQ/hqdefault.jpg",
+          "published_at": "2026-12-19T19:23:22Z",
+          "publish_at": null,
+          "privacy": "public",
+          "duration_sec": 69,
+          "views": 0,
+          "likes": 0,
+          "comments": 0,
+          "engagement_pct": 0.0
         }
       ]
     },
@@ -353,6 +370,23 @@
       "channel_key": "pt-BR-sobreviver",
       "channel_name": "Manual Do Perigo",
       "channel_color": "#eab308"
+    },
+    {
+      "id": "Ix1I1vji2nQ",
+      "channel_key": "pt-BR-sobreviver",
+      "channel_name": "Manual Do Perigo",
+      "channel_color": "#eab308",
+      "title": "O que fazer se o elevador despencar? (Não pule!)",
+      "url": "https://youtu.be/Ix1I1vji2nQ",
+      "thumbnail": "https://i.ytimg.com/vi/Ix1I1vji2nQ/hqdefault.jpg",
+      "published_at": "2026-12-19T19:23:22Z",
+      "publish_at": null,
+      "privacy": "public",
+      "duration_sec": 69,
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "engagement_pct": 0.0
     }
   ],
   "upcoming_videos": [],
