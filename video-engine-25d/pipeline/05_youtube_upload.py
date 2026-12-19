@@ -66,15 +66,27 @@ def get_channel_credentials(channel: str, interactive: bool = True):
 
     creds = None
     if token_file.exists():
-        creds = Credentials.from_authorized_user_file(str(token_file), SCOPES)
+        # Usa utf-8-sig para tolerar BOM gerado pelo PowerShell ao salvar/exportar secrets
+        token_info = json.loads(token_file.read_text(encoding="utf-8-sig"))
+        creds = Credentials.from_authorized_user_info(token_info, SCOPES)
 
     if creds and creds.valid:
         return creds
 
     if creds and creds.expired and creds.refresh_token:
-        creds.refresh(Request())
-        token_file.write_text(creds.to_json(), encoding="utf-8")
-        return creds
+        try:
+            creds.refresh(Request())
+            token_file.write_text(creds.to_json(), encoding="utf-8")
+            return creds
+        except Exception as e:
+            log_line(
+                "YT_UPLOAD",
+                f"AUTH_EXPIRED no canal [{channel}]: falha ao renovar refresh_token ({e}). "
+                "Verifique se o app no Google Cloud está em modo Production e reautorize o canal.",
+                "ERROR",
+            )
+            if not interactive:
+                return None
 
     if not interactive:
         return None
@@ -96,6 +108,19 @@ def get_channel_credentials(channel: str, interactive: bool = True):
 
 def is_channel_connected(channel: str) -> bool:
     return (TOKENS_DIR / f"token_{channel}.json").exists()
+
+
+def preflight_check_auth(channel: str) -> tuple[bool, str]:
+    """Valida o token OAuth ANTES de gastar tempo renderizando vídeo."""
+    if not is_channel_connected(channel):
+        return False, f"Token ausente para [{channel}]"
+    try:
+        creds = get_channel_credentials(channel, interactive=False)
+        if creds is None:
+            return False, f"AUTH_EXPIRED: Token inválido/expirado para [{channel}]"
+        return True, "OK"
+    except Exception as e:
+        return False, f"AUTH_ERROR [{channel}]: {e}"
 
 
 def upload_from_pack(

@@ -43,12 +43,28 @@ def load_env() -> None:
                 os.environ["GEMINI_API_KEY"] = val
 
 
+def redact_secrets(text: str) -> str:
+    """Remove qualquer chave de API ou token OAuth antes de imprimir logs."""
+    if not text:
+        return text
+    cleaned = str(text)
+    for env_key in ("GEMINI_API_KEY", "ELEVENLABS_API_KEY", "IG_ACCESS_TOKEN"):
+        val = os.environ.get(env_key, "").strip()
+        if val and len(val) > 6:
+            cleaned = cleaned.replace(val, f"***{env_key}***")
+    # Mascara padrões comuns de chaves na URL (?key=...) ou tokens Bearer/sk_
+    cleaned = re.sub(r"([?&]key=)[^&\s\"']+", r"\1***REDACTED***", cleaned)
+    cleaned = re.sub(r"(sk_[a-zA-Z0-9]{10,}|AIza[0-9A-Za-z_-]{20,}|AQ\.[0-9A-Za-z._-]{20,})", "***REDACTED***", cleaned)
+    return cleaned
+
+
 def log_line(agent: str, message: str, level: str = "INFO") -> None:
-    """Escreve log estruturado no console e em logs/daily_YYYY-MM-DD.log."""
+    """Escreve log estruturado (com segredos mascarados) no console e em logs/daily_YYYY-MM-DD.log."""
     LOGS_DIR.mkdir(parents=True, exist_ok=True)
     now = datetime.datetime.now()
     ts = now.strftime("%H:%M:%S")
-    line = f"[{ts}] [{level}] [{agent}] {message}"
+    safe_msg = redact_secrets(message)
+    line = f"[{ts}] [{level}] [{agent}] {safe_msg}"
     print(line, flush=True)
     log_file = LOGS_DIR / f"daily_{now.strftime('%Y-%m-%d')}.log"
     with log_file.open("a", encoding="utf-8") as f:
@@ -139,15 +155,15 @@ def call_gemini_json(
                     raw_text = re.sub(r"\s*```$", "", raw_text)
                 return json.loads(raw_text)
             except urllib.error.HTTPError as e:
-                err_body = e.read().decode("utf-8", errors="replace")
+                err_body = redact_secrets(e.read().decode("utf-8", errors="replace"))
                 last_err = RuntimeError(f"Gemini ({mdl}) HTTP {e.code}: {err_body[:300]}")
                 log_line("GEMINI", f"{mdl} tentativa {attempt}/{retries} falhou: HTTP {e.code}", "WARN")
                 if e.code in (404, 400):
                     break  # Pula direto para o próximo modelo
-                time.sleep(2 * attempt)
+                time.sleep(min(20, (2 ** attempt) + 1))
             except Exception as e:
-                last_err = e
-                log_line("GEMINI", f"{mdl} tentativa {attempt}/{retries} falhou: {e}", "WARN")
-                time.sleep(2 * attempt)
+                last_err = RuntimeError(redact_secrets(str(e)))
+                log_line("GEMINI", f"{mdl} tentativa {attempt}/{retries} falhou: {redact_secrets(str(e))}", "WARN")
+                time.sleep(min(20, (2 ** attempt) + 1))
 
     raise RuntimeError(f"Falha ao chamar Gemini em todos os modelos: {last_err}")

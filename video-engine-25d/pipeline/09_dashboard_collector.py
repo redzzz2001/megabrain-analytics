@@ -283,13 +283,34 @@ def main() -> int:
         "judge": judge,
     }
 
+    # Trava anti-ruído + versionamento de backup antes de sobrescrever analyst_insights.json
+    published_with_views = [v for v in all_videos if v.get("views", 0) > 0]
+    has_enough_data = (len(published_with_views) >= 5) and (totals["views"] >= 500)
+    judge["mode"] = "active_optimization" if has_enough_data else "observation"
+    judge["min_data_rule"] = f"{len(published_with_views)}/5 vídeos com views | {totals['views']}/500 views"
+
     DASHBOARD_DIR.mkdir(parents=True, exist_ok=True)
     out_dash = DASHBOARD_DIR / "dashboard_data.json"
     out_dash.write_text(json.dumps(dashboard_payload, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    # Também alimenta o analyst_insights.json para os roteiristas lerem o veredito do Juiz!
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    (DATA_DIR / "analyst_insights.json").write_text(json.dumps(judge, indent=2, ensure_ascii=False), encoding="utf-8")
+    insights_file = DATA_DIR / "analyst_insights.json"
+    if has_enough_data:
+        # Versionamento: salva backup do arquivo anterior antes de atualizar
+        if insights_file.exists():
+            hist_dir = DATA_DIR / "insights_history"
+            hist_dir.mkdir(parents=True, exist_ok=True)
+            stamp = datetime.datetime.now(tz_br).strftime("%Y-%m-%d_%H%M")
+            (hist_dir / f"analyst_insights_{stamp}.json").write_text(
+                insights_file.read_text(encoding="utf-8"), encoding="utf-8"
+            )
+        insights_file.write_text(json.dumps(judge, indent=2, ensure_ascii=False), encoding="utf-8")
+        log_line("DASHBOARD", "Juiz em MODO ATIVO: backup salvo e analyst_insights.json atualizado.")
+    else:
+        log_line(
+            "DASHBOARD",
+            f"Juiz em MODO OBSERVAÇÃO ({judge['min_data_rule']}): dashboard atualizado, prompts preservados contra ruído.",
+        )
 
     log_line("DASHBOARD", f"Dashboard atualizado: {totals['views']} views totais | {totals['videos']} vídeos | Juiz OK!")
     return 0
