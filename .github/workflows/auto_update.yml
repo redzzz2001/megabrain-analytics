@@ -1,0 +1,50 @@
+﻿name: Auto-Update Mega Brain Analytics (A cada 3h)
+
+on:
+  schedule:
+    - cron: "0 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q google-api-python-client google-auth-oauthlib
+      - name: Restaurar tokens
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_CLIENT_SECRET_JSON: ${{ secrets.YT_CLIENT_SECRET_JSON }}
+          YT_TOKEN_PT_BR_JSON: ${{ secrets.YT_TOKEN_PT_BR_JSON }}
+          YT_TOKEN_PT_BR_REAL_JSON: ${{ secrets.YT_TOKEN_PT_BR_REAL_JSON }}
+          YT_TOKEN_PT_BR_SOBREVIVER_JSON: ${{ secrets.YT_TOKEN_PT_BR_SOBREVIVER_JSON }}
+          YT_TOKEN_PT_BR_CORPO_JSON: ${{ secrets.YT_TOKEN_PT_BR_CORPO_JSON }}
+          YT_TOKEN_PT_BR_NEGOCIOS_JSON: ${{ secrets.YT_TOKEN_PT_BR_NEGOCIOS_JSON }}
+          YT_TOKEN_PT_BR_REDDIT_JSON: ${{ secrets.YT_TOKEN_PT_BR_REDDIT_JSON }}
+        run: |
+          mkdir -p video-engine-25d/tokens
+          printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" > video-engine-25d/.env
+          [ -n "$YT_CLIENT_SECRET_JSON" ] && printf '%s' "$YT_CLIENT_SECRET_JSON" > video-engine-25d/client_secret.json
+          [ -n "$YT_TOKEN_PT_BR_JSON" ] && printf '%s' "$YT_TOKEN_PT_BR_JSON" > video-engine-25d/tokens/token_pt-BR.json
+          [ -n "$YT_TOKEN_PT_BR_REAL_JSON" ] && printf '%s' "$YT_TOKEN_PT_BR_REAL_JSON" > video-engine-25d/tokens/token_pt-BR-real.json
+          [ -n "$YT_TOKEN_PT_BR_SOBREVIVER_JSON" ] && printf '%s' "$YT_TOKEN_PT_BR_SOBREVIVER_JSON" > video-engine-25d/tokens/token_pt-BR-sobreviver.json
+          [ -n "$YT_TOKEN_PT_BR_CORPO_JSON" ] && printf '%s' "$YT_TOKEN_PT_BR_CORPO_JSON" > video-engine-25d/tokens/token_pt-BR-corpo.json
+          [ -n "$YT_TOKEN_PT_BR_NEGOCIOS_JSON" ] && printf '%s' "$YT_TOKEN_PT_BR_NEGOCIOS_JSON" > video-engine-25d/tokens/token_pt-BR-negocios.json
+          [ -n "$YT_TOKEN_PT_BR_REDDIT_JSON" ] && printf '%s' "$YT_TOKEN_PT_BR_REDDIT_JSON" > video-engine-25d/tokens/token_pt-BR-reddit.json
+      - name: Coletar metricas e rodar Juiz
+        run: |
+          python video-engine-25d/pipeline/09_dashboard_collector.py
+          cp dashboard/dashboard_data.json dashboard_data.json
+      - name: Publicar atualizacao no site (Pages + Vercel)
+        run: |
+          git config user.name "MegaBrain Analytics Bot"
+          git config user.email "analytics@megabrain.local"
+          git add dashboard_data.json
+          git diff --cached --quiet || (git commit -m "chore: atualiza analytics e veredito do Juiz" && git push)
