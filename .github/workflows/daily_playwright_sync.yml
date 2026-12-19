@@ -1,9 +1,9 @@
-name: Mega Brain - Coleta Diaria Playwright (21h BRT)
+name: Mega Brain - Playwright Ao Vivo (30 min) + Resumo Diario (21h)
 
 on:
   schedule:
-    # Todo dia as 21:00 Horario de Brasilia (UTC-3 = 00:00 UTC)
-    - cron: "0 0 * * *"
+    # Roda a cada 30 minutos (0 cota API) — Resumo do Dia atualiza 1x/dia as 21h BRT
+    - cron: "*/30 * * * *"
   workflow_dispatch:
 
 permissions:

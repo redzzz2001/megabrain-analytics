@@ -412,9 +412,34 @@ def collect_via_playwright() -> dict[str, Any]:
         else 0.0,
     }
 
-    daily_summary = _build_daily_summary(totals, prev_snap, channels_out, all_videos, new_videos)
-
     now_brt = datetime.datetime.now(BRT)
+    today_str = now_brt.strftime("%d/%m/%Y")
+    existing_summary = existing.get("daily_summary") or {}
+    # Gera o Resumo do Dia apenas 1x por dia (às 21h BRT, ou se ainda não existir nenhum resumo)
+    should_update_summary = (
+        not existing_summary
+        or (now_brt.hour == 21 and existing_summary.get("finalized_date") != today_str)
+    )
+
+    if should_update_summary:
+        daily_summary = _build_daily_summary(totals, prev_snap, channels_out, all_videos, new_videos)
+        if now_brt.hour == 21:
+            daily_summary["finalized_date"] = today_str
+        # Salva snapshot diário apenas quando o resumo do dia é atualizado
+        snapshots.append(
+            {
+                "timestamp": now_brt.isoformat(),
+                "date": now_brt.strftime("%Y-%m-%d"),
+                "totals": totals,
+                "video_ids": sorted(pub_ids),
+            }
+        )
+        SNAPSHOTS_PATH.parent.mkdir(parents=True, exist_ok=True)
+        SNAPSHOTS_PATH.write_text(json.dumps(snapshots[-60:], indent=2, ensure_ascii=False), encoding="utf-8")
+    else:
+        daily_summary = existing_summary
+        log_line("PW_COLLECTOR", "Mantendo Resumo do Dia atual (próximo resumo oficial às 21h BRT).")
+
     out = {
         "updated_at": now_brt.strftime("%d/%m/%Y %H:%M (Brasília)"),
         "totals": totals,
@@ -428,18 +453,6 @@ def collect_via_playwright() -> dict[str, Any]:
     }
 
     DASHBOARD_DATA_PATH.write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
-
-    # Salva snapshot histórico (mantém últimos 60 dias)
-    snapshots.append(
-        {
-            "timestamp": now_brt.isoformat(),
-            "date": now_brt.strftime("%Y-%m-%d"),
-            "totals": totals,
-            "video_ids": sorted(pub_ids),
-        }
-    )
-    SNAPSHOTS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    SNAPSHOTS_PATH.write_text(json.dumps(snapshots[-60:], indent=2, ensure_ascii=False), encoding="utf-8")
 
     log_line(
         "PW_COLLECTOR",
