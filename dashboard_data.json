@@ -1,5 +1,5 @@
 {
-  "updated_at": "19/12/2026 11:00 (Brasília)",
+  "updated_at": "19/12/2026 11:30 (Brasília)",
   "totals": {
     "channels_connected": 6,
     "channels_total": 6,
@@ -7,7 +7,7 @@
     "views": 453,
     "likes": 21,
     "comments": 1,
-    "videos": 4,
+    "videos": 5,
     "avg_engagement_pct": 5.08
   },
   "best_video_overall": {
@@ -39,12 +39,30 @@
       "avatar": "https://yt3.ggpht.com/IfxvDZxeVNT7g9WkSTB_nHF16TnLUGYPDJZAvADWDxbuPfvfOHf1UJCKwQWG3yul6dKsnO6oQg=s240-c-k-c0x00ffffff-no-rj",
       "subscribers": 1,
       "total_views": 0,
-      "video_count": 0,
+      "video_count": 1,
       "total_likes": 0,
       "total_comments": 0,
       "avg_engagement_pct": 0.0,
       "best_video": null,
-      "videos": []
+      "videos": [
+        {
+          "id": "uLWC_pv8vn8",
+          "channel_key": "pt-BR-corpo",
+          "channel_name": "CORPO EXPLICADO",
+          "channel_color": "#22d3ee",
+          "title": "O que acontece se você NÃO beber água por 24h?",
+          "url": "https://youtu.be/uLWC_pv8vn8",
+          "thumbnail": "https://i.ytimg.com/vi/uLWC_pv8vn8/hqdefault.jpg",
+          "published_at": "2026-12-19T14:30:10Z",
+          "publish_at": null,
+          "privacy": "public",
+          "duration_sec": 59,
+          "views": 0,
+          "likes": 0,
+          "comments": 0,
+          "engagement_pct": 0.0
+        }
+      ]
     },
     {
       "key": "pt-BR",
@@ -303,6 +321,23 @@
       "publish_at": "2026-12-20T15:00:00Z",
       "privacy": "private",
       "duration_sec": 68,
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "engagement_pct": 0.0
+    },
+    {
+      "id": "uLWC_pv8vn8",
+      "channel_key": "pt-BR-corpo",
+      "channel_name": "CORPO EXPLICADO",
+      "channel_color": "#22d3ee",
+      "title": "O que acontece se você NÃO beber água por 24h?",
+      "url": "https://youtu.be/uLWC_pv8vn8",
+      "thumbnail": "https://i.ytimg.com/vi/uLWC_pv8vn8/hqdefault.jpg",
+      "published_at": "2026-12-19T14:30:10Z",
+      "publish_at": null,
+      "privacy": "public",
+      "duration_sec": 59,
       "views": 0,
       "likes": 0,
       "comments": 0,
