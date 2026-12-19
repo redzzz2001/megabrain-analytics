@@ -107,6 +107,15 @@
     .up-when { text-align: right; flex-shrink: 0; }
     .up-date { font-size: 13px; font-weight: 800; color: var(--accent); }
     .up-cd { font-size: 11px; color: var(--green); font-weight: 700; margin-top: 2px; }
+    .daily-card { margin-bottom: 18px; border-color: rgba(34, 211, 238, 0.35); background: linear-gradient(135deg, rgba(17, 24, 39, 0.96), rgba(15, 32, 54, 0.92)); }
+    .daily-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+    .daily-headline { font-size: 16px; font-weight: 800; color: #f8fafc; margin-bottom: 12px; }
+    .daily-deltas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .delta-pill { background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.35); color: #86efac; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+    .delta-pill.cyan { background: rgba(34, 211, 238, 0.14); border-color: rgba(34, 211, 238, 0.35); color: #67e8f9; }
+    .daily-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 7px; }
+    .daily-list li { font-size: 13px; color: #cbd5e1; padding-left: 18px; position: relative; }
+    .daily-list li::before { content: "▸"; position: absolute; left: 0; color: var(--cyan); font-weight: 900; }
   </style>
 </head>
 <body>
@@ -116,12 +125,22 @@
         <h1>⚖️ Mega Brain <span>Juiz & Analytics</span></h1>
         <p id="updatedAt">Carregando veredito semanal de todos os canais...</p>
       </div>
-      <div class="pill-live"><span class="dot"></span> Veredito Semanal (Todo Domingo às 20h)</div>
+      <div class="pill-live"><span class="dot"></span> Atualização Diária (Todo dia às 21h • Playwright)</div>
     </header>
 
     <div class="channel-bar" id="channelBar"></div>
 
     <section class="kpis" id="kpiGrid"></section>
+
+    <section class="card daily-card" id="dailySummaryCard" style="display:none;">
+      <div class="daily-head">
+        <h2 style="margin:0;">📰 Resumo do Dia <span id="dailyDate" style="color:var(--cyan);font-size:13px;font-weight:700;"></span></h2>
+        <span style="font-size:11px;color:var(--muted);" id="dailySource">Playwright (0 cota API)</span>
+      </div>
+      <div class="daily-headline" id="dailyHeadline"></div>
+      <div class="daily-deltas" id="dailyDeltas"></div>
+      <ul class="daily-list" id="dailyHighlights"></ul>
+    </section>
 
     <section class="sched-grid">
       <div class="card">
@@ -402,8 +421,28 @@
       `).join("");
     }
 
+    function renderDailySummary() {
+      const card = document.getElementById("dailySummaryCard");
+      const ds = DATA.daily_summary;
+      if (!ds) { card.style.display = "none"; return; }
+      card.style.display = "block";
+      document.getElementById("dailyDate").textContent = ds.date ? `• ${ds.date}` : "";
+      document.getElementById("dailySource").textContent = ds.source || "Playwright (0 cota API)";
+      document.getElementById("dailyHeadline").textContent = ds.headline || "";
+      document.getElementById("dailyDeltas").innerHTML = `
+        <span class="delta-pill">👁️ +${fmtNum(ds.delta_views)} views</span>
+        <span class="delta-pill">👍 +${fmtNum(ds.delta_likes)} likes</span>
+        <span class="delta-pill">👤 +${fmtNum(ds.delta_subscribers)} inscritos</span>
+        <span class="delta-pill cyan">🎬 ${fmtNum(ds.new_videos_count)} vídeo(s) novo(s)</span>
+      `;
+      document.getElementById("dailyHighlights").innerHTML = (ds.highlights || [])
+        .map(h => `<li>${h}</li>`)
+        .join("");
+    }
+
     function renderAll() {
       renderChannelBar();
+      renderDailySummary();
       if (selectedChannel === "ALL") {
         renderKPIs({ ...DATA.totals, label: "Soma de todos os canais" });
         renderScheduleAndUpcoming(DATA.all_videos);

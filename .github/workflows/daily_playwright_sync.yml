@@ -1,0 +1,40 @@
+name: Mega Brain - Coleta Diaria Playwright (21h BRT)
+
+on:
+  schedule:
+    # Todo dia as 21:00 Horario de Brasilia (UTC-3 = 00:00 UTC)
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: megabrain-daily-playwright
+  cancel-in-progress: false
+
+jobs:
+  daily-sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar Playwright Chromium
+        run: |
+          pip install -q playwright
+          playwright install chromium
+          playwright install-deps chromium
+      - name: Coletar inscritos, views, likes e gerar Resumo do Dia (0 cota API)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python playwright_collector.py
+      - name: Atualizar site (Vercel + GitHub Pages)
+        run: |
+          git config user.name "MegaBrain Playwright Bot"
+          git config user.email "bot@megabrain.local"
+          git add dashboard_data.json daily_snapshots.json
+          git diff --cached --quiet || (git commit -m "chore: atualizacao diaria Playwright + Resumo do Dia" && git pull --rebase origin main && git push)

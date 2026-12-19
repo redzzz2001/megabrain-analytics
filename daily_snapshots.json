@@ -1,0 +1,21 @@
+[
+  {
+    "timestamp": "2026-12-19T14:47:49.444411-03:00",
+    "date": "2026-12-19",
+    "totals": {
+      "channels_connected": 6,
+      "channels_total": 6,
+      "subscribers": 12,
+      "views": 1140,
+      "likes": 36,
+      "comments": 1,
+      "videos": 3,
+      "avg_engagement_pct": 3.25
+    },
+    "video_ids": [
+      "4h1qhRYpTh4",
+      "Bg-wtQdtwD0",
+      "WFDj4LZuhMI"
+    ]
+  }
+]
