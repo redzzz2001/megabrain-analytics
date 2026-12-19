@@ -94,10 +94,10 @@
   <div class="wrap">
     <header>
       <div class="brand">
-        <h1>⚡ Mega Brain <span>Analytics</span></h1>
-        <p id="updatedAt">Carregando dados ao vivo de todos os canais...</p>
+        <h1>⚖️ Mega Brain <span>Juiz & Analytics</span></h1>
+        <p id="updatedAt">Carregando veredito semanal de todos os canais...</p>
       </div>
-      <div class="pill-live"><span class="dot"></span> Atualização Automática na Nuvem</div>
+      <div class="pill-live"><span class="dot"></span> Veredito Semanal (Todo Domingo às 20h)</div>
     </header>
 
     <div class="channel-bar" id="channelBar"></div>
@@ -227,23 +227,28 @@
       `;
     }
 
-    function renderJudge() {
+    function renderJudge(channelName = null) {
       const j = DATA.judge || {};
       document.getElementById("judgeScore").textContent = `Nota ${j.score_network ?? "--"}/100`;
       const good = (j.winning_patterns || []).map(x => `<li>${x}</li>`).join("");
       const bad = (j.avoid_patterns || []).map(x => `<li>${x}</li>`).join("");
       const acts = (j.action_items || []).map(x => `<li>${x}</li>`).join("");
+      const perCh = j.per_channel || {};
+      const specificNote = channelName && perCh[channelName]
+        ? `<div class="judge-dir" style="border-left-color:var(--accent);background:rgba(251,191,36,.1);"><strong>Veredito específico — ${channelName}:</strong><br>${perCh[channelName]}</div>`
+        : "";
       document.getElementById("judgeContainer").innerHTML = `
-        <div class="judge-headline">${j.verdict_headline || "Aguardando primeira análise."}</div>
+        <div class="judge-headline">${j.verdict_headline || "Aguardando análise semanal."}</div>
         <div style="font-size:13px;color:var(--muted);margin-bottom:12px;">
-          Canal em destaque: <strong style="color:var(--accent)">${j.champion_channel || "-"}</strong> • Atualizado: ${j.updated_at || "-"}
+          Canal campeão da semana: <strong style="color:var(--accent)">${j.champion_channel || "-"}</strong> • Atualizado: ${j.updated_at || "-"}
         </div>
-        <div class="judge-dir"><strong>Diretriz enviada aos robôs:</strong><br>${j.next_week_directives || "-"}</div>
-        <div style="font-size:12px;font-weight:800;color:var(--green);margin-bottom:4px;">PADRÕES VENCEDORES</div>
+        ${specificNote}
+        <div class="judge-dir"><strong>O que os robôs vão aplicar na próxima semana:</strong><br>${j.next_week_directives || "-"}</div>
+        <div style="font-size:12px;font-weight:800;color:var(--green);margin-bottom:4px;">O QUE ESTÁ FUNCIONANDO</div>
         <ul class="judge-list good">${good}</ul>
-        <div style="font-size:12px;font-weight:800;color:var(--accent);margin-bottom:4px;">PONTOS DE ATENÇÃO</div>
+        <div style="font-size:12px;font-weight:800;color:var(--accent);margin-bottom:4px;">O QUE MUDAR / EVITAR</div>
         <ul class="judge-list bad">${bad}</ul>
-        ${acts ? `<div style="font-size:12px;font-weight:800;color:var(--cyan);margin-bottom:4px;">PRÓXIMAS AÇÕES</div><ul class="judge-list good">${acts}</ul>` : ""}
+        ${acts ? `<div style="font-size:12px;font-weight:800;color:var(--cyan);margin-bottom:4px;">PLANO DE MELHORIA DA SEMANA</div><ul class="judge-list good">${acts}</ul>` : ""}
       `;
     }
 
@@ -312,6 +317,7 @@
         renderKPIs({ ...DATA.totals, label: "Soma de todos os canais" });
         renderBestVideo(DATA.best_video_overall, true);
         renderVideosTable(DATA.all_videos);
+        renderJudge(null);
       } else {
         const ch = DATA.channels.find(c => c.key === selectedChannel);
         renderKPIs({
@@ -325,6 +331,7 @@
         });
         renderBestVideo(ch.best_video, false);
         renderVideosTable(ch.videos);
+        renderJudge(ch.name);
       }
     }
 

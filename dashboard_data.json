@@ -1,31 +1,31 @@
 {
-  "updated_at": "19/12/2026 09:56 (Brasília)",
+  "updated_at": "19/12/2026 10:21 (Brasília)",
   "totals": {
     "channels_connected": 6,
     "channels_total": 6,
     "subscribers": 11,
-    "views": 111,
-    "likes": 9,
+    "views": 315,
+    "likes": 16,
     "comments": 0,
     "videos": 2,
-    "avg_engagement_pct": 8.11
+    "avg_engagement_pct": 5.08
   },
   "best_video_overall": {
-    "id": "Bg-wtQdtwD0",
-    "channel_key": "pt-BR-reddit",
-    "channel_name": "Rei Do Reddit",
-    "channel_color": "#a855f7",
-    "title": "Meu chefe tentou me humilhar mas esqueceu de um detalhe",
-    "url": "https://youtu.be/Bg-wtQdtwD0",
-    "thumbnail": "https://i.ytimg.com/vi/Bg-wtQdtwD0/hqdefault.jpg",
-    "published_at": "2026-12-18T23:30:18Z",
+    "id": "4h1qhRYpTh4",
+    "channel_key": "pt-BR",
+    "channel_name": "E se...",
+    "channel_color": "#f59e0b",
+    "title": "E se cada PASSO valesse 1 MILHÃO de reais?",
+    "url": "https://youtu.be/4h1qhRYpTh4",
+    "thumbnail": "https://i.ytimg.com/vi/4h1qhRYpTh4/hqdefault.jpg",
+    "published_at": "2026-12-19T13:00:00Z",
     "publish_at": null,
     "privacy": "public",
-    "duration_sec": 114,
-    "views": 110,
-    "likes": 9,
+    "duration_sec": 66,
+    "views": 205,
+    "likes": 7,
     "comments": 0,
-    "engagement_pct": 8.18
+    "engagement_pct": 3.41
   },
   "channels": [
     {
@@ -56,11 +56,11 @@
       "connected": true,
       "avatar": "https://yt3.ggpht.com/jpFfFS6eDdiE_BxUsC1FsYMQ-KWJeczLYPiu-wFQkDgcqWKyYcWw26S7zPLI1e1uXwPVBQaVFIc=s240-c-k-c0x00ffffff-no-rj",
       "subscribers": 3,
-      "total_views": 1,
+      "total_views": 205,
       "video_count": 1,
-      "total_likes": 0,
+      "total_likes": 7,
       "total_comments": 0,
-      "avg_engagement_pct": 0.0,
+      "avg_engagement_pct": 3.41,
       "best_video": {
         "id": "4h1qhRYpTh4",
         "channel_key": "pt-BR",
@@ -68,15 +68,15 @@
         "channel_color": "#f59e0b",
         "title": "E se cada PASSO valesse 1 MILHÃO de reais?",
         "url": "https://youtu.be/4h1qhRYpTh4",
-        "thumbnail": "https://i9.ytimg.com/vi/4h1qhRYpTh4/hqdefault.jpg?sqp=CKT9mdkG&rs=AOn4CLCjWq_XvI_NoiU6-DSjMr42-aVx7w",
-        "published_at": "2026-12-18T20:00:30Z",
-        "publish_at": "2026-12-19T13:00:00Z",
-        "privacy": "private",
+        "thumbnail": "https://i.ytimg.com/vi/4h1qhRYpTh4/hqdefault.jpg",
+        "published_at": "2026-12-19T13:00:00Z",
+        "publish_at": null,
+        "privacy": "public",
         "duration_sec": 66,
-        "views": 1,
-        "likes": 0,
+        "views": 205,
+        "likes": 7,
         "comments": 0,
-        "engagement_pct": 0.0
+        "engagement_pct": 3.41
       },
       "videos": [
         {
@@ -86,15 +86,15 @@
           "channel_color": "#f59e0b",
           "title": "E se cada PASSO valesse 1 MILHÃO de reais?",
           "url": "https://youtu.be/4h1qhRYpTh4",
-          "thumbnail": "https://i9.ytimg.com/vi/4h1qhRYpTh4/hqdefault.jpg?sqp=CKT9mdkG&rs=AOn4CLCjWq_XvI_NoiU6-DSjMr42-aVx7w",
-          "published_at": "2026-12-18T20:00:30Z",
-          "publish_at": "2026-12-19T13:00:00Z",
-          "privacy": "private",
+          "thumbnail": "https://i.ytimg.com/vi/4h1qhRYpTh4/hqdefault.jpg",
+          "published_at": "2026-12-19T13:00:00Z",
+          "publish_at": null,
+          "privacy": "public",
           "duration_sec": 66,
-          "views": 1,
-          "likes": 0,
+          "views": 205,
+          "likes": 7,
           "comments": 0,
-          "engagement_pct": 0.0
+          "engagement_pct": 3.41
         }
       ]
     },
@@ -207,6 +207,23 @@
   ],
   "all_videos": [
     {
+      "id": "4h1qhRYpTh4",
+      "channel_key": "pt-BR",
+      "channel_name": "E se...",
+      "channel_color": "#f59e0b",
+      "title": "E se cada PASSO valesse 1 MILHÃO de reais?",
+      "url": "https://youtu.be/4h1qhRYpTh4",
+      "thumbnail": "https://i.ytimg.com/vi/4h1qhRYpTh4/hqdefault.jpg",
+      "published_at": "2026-12-19T13:00:00Z",
+      "publish_at": null,
+      "privacy": "public",
+      "duration_sec": 66,
+      "views": 205,
+      "likes": 7,
+      "comments": 0,
+      "engagement_pct": 3.41
+    },
+    {
       "id": "Bg-wtQdtwD0",
       "channel_key": "pt-BR-reddit",
       "channel_name": "Rei Do Reddit",
@@ -222,45 +239,35 @@
       "likes": 9,
       "comments": 0,
       "engagement_pct": 8.18
-    },
-    {
-      "id": "4h1qhRYpTh4",
-      "channel_key": "pt-BR",
-      "channel_name": "E se...",
-      "channel_color": "#f59e0b",
-      "title": "E se cada PASSO valesse 1 MILHÃO de reais?",
-      "url": "https://youtu.be/4h1qhRYpTh4",
-      "thumbnail": "https://i9.ytimg.com/vi/4h1qhRYpTh4/hqdefault.jpg?sqp=CKT9mdkG&rs=AOn4CLCjWq_XvI_NoiU6-DSjMr42-aVx7w",
-      "published_at": "2026-12-18T20:00:30Z",
-      "publish_at": "2026-12-19T13:00:00Z",
-      "privacy": "private",
-      "duration_sec": 66,
-      "views": 1,
-      "likes": 0,
-      "comments": 0,
-      "engagement_pct": 0.0
     }
   ],
   "judge": {
-    "verdict_headline": "Rede em fase de incubação com necessidade urgente de volume e consistência.",
+    "verdict_headline": "Início operacional lento com validação inicial de nichos de curiosidade e histórias.",
     "champion_channel": "Rei Do Reddit",
-    "score_network": 15,
+    "score_network": 35,
     "winning_patterns": [
       "Narrativas de conflito interpessoal (Reddit)",
-      "Engajamento acima de 8% em nichos de histórias",
-      "Uso de títulos com ganchos de vingança ou superação"
+      "Cenários hipotéticos de alto impacto (E se...)",
+      "Alta taxa de engajamento em vídeos curtos com ganchos fortes"
     ],
     "avoid_patterns": [
       "Canais sem nenhum conteúdo publicado",
-      "Vídeos privados que não geram tração",
-      "Falta de consistência na frequência de postagem"
+      "Vídeos com duração superior a 60 segundos (reduzir para otimizar retenção)"
     ],
-    "next_week_directives": "Priorizem a publicação imediata de pelo menos 3 vídeos por canal para sair da estagnação. Foquem em roteiros de retenção rápida para o nicho de histórias, replicando o sucesso do 'Rei do Reddit' em outros canais da rede.",
+    "next_week_directives": "Priorizar a publicação imediata de pelo menos um vídeo em cada canal inativo. Ajustar roteiros para que o gancho inicial ocorra nos primeiros 3 segundos e a duração total fique abaixo de 60 segundos.",
     "action_items": [
-      "Publicar 3 vídeos em cada canal inativo até sexta-feira",
-      "Analisar retenção dos vídeos de 60-114 segundos",
-      "Padronizar thumbnails e títulos baseados em curiosidade extrema"
+      "Publicar 1 vídeo em cada canal zerado até quarta-feira",
+      "Reduzir duração dos vídeos de 'Rei do Reddit' e 'E se...' para menos de 60s",
+      "Implementar CTA (chamada para ação) nos roteiros para aumentar comentários"
     ],
-    "updated_at": "19/12/2026 09:56"
+    "per_channel": {
+      "CORPO EXPLICADO": "Inativo. Necessário subir o primeiro vídeo de anatomia curiosa imediatamente.",
+      "E se...": "Bom desempenho inicial, mas reduza a duração de 66s para menos de 60s para manter o alcance.",
+      "Manual Do Perigo": "Inativo. Iniciar produção com temas de sobrevivência ou curiosidades de risco.",
+      "Rei Do Reddit": "Campeão de engajamento. Mantenha o estilo de história, mas encurte o vídeo para maximizar a retenção.",
+      "JOGADA BILIONÁRIA": "Inativo. Iniciar produção focada em curiosidades sobre dinheiro e negócios.",
+      "ISSO ACONTECEU": "Inativo. Iniciar produção com fatos virais ou bizarros."
+    },
+    "updated_at": "19/12/2026 10:21"
   }
 }

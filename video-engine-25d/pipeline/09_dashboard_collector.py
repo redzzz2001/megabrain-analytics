@@ -194,16 +194,24 @@ RESUMO DOS CANAIS:
 TOP VÍDEOS DA REDE:
 {json.dumps(top_vids, ensure_ascii=False, indent=2)}
 
-Dê um veredito direto, honesto e prático em Português do Brasil.
+Dê um veredito semanal completo, direto, honesto e prático em Português do Brasil (geral da rede + o que mudar e melhorar em CADA canal).
 Responda EXCLUSIVAMENTE em JSON válido:
 {{
-  "verdict_headline": "Frase curta de impacto resumindo o estado atual da rede",
-  "champion_channel": "Nome do canal em destaque agora",
+  "verdict_headline": "Frase curta de impacto resumindo o desempenho da semana",
+  "champion_channel": "Nome do canal campeão da semana",
   "score_network": 82,
   "winning_patterns": ["padrão vencedor 1", "padrão vencedor 2", "padrão vencedor 3"],
-  "avoid_patterns": ["ponto de melhoria 1", "ponto de melhoria 2"],
-  "next_week_directives": "Diretriz objetiva (2-3 frases) para os roteiristas e caçadores de tendências aplicarem nos próximos vídeos.",
-  "action_items": ["ação prática 1", "ação prática 2", "ação prática 3"]
+  "avoid_patterns": ["o que parar de fazer 1", "o que parar de fazer 2"],
+  "next_week_directives": "Diretriz objetiva (2-3 frases) que os robôs vão aplicar automaticamente nos roteiros da próxima semana.",
+  "action_items": ["mudança prática 1", "mudança prática 2", "mudança prática 3"],
+  "per_channel": {{
+    "CORPO EXPLICADO": "Veredito curto e o que melhorar neste canal",
+    "E se...": "Veredito curto e o que melhorar neste canal",
+    "Manual Do Perigo": "Veredito curto e o que melhorar neste canal",
+    "Rei Do Reddit": "Veredito curto e o que melhorar neste canal",
+    "JOGADA BILIONÁRIA": "Veredito curto e o que melhorar neste canal",
+    "ISSO ACONTECEU": "Veredito curto e o que melhorar neste canal"
+  }}
 }}
 """
     try:
