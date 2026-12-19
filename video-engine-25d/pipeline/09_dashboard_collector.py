@@ -152,8 +152,61 @@ def collect_channel(up_mod, ch_meta: dict) -> dict:
     }
 
 
-def run_judge(channels_data: list[dict], all_videos: list[dict]) -> dict:
-    """O JUIZ (Agente Analista Global) avalia todos os canais e gera veredito + diretrizes."""
+def update_views_timeseries(all_videos: list[dict], tz_br) -> dict:
+    """Registra pontos de crescimento de views por horário (Brasília) para o Juiz detectar o pico real."""
+    ts_path = DATA_DIR / "views_timeseries.json"
+    try:
+        ts_data = json.loads(ts_path.read_text(encoding="utf-8")) if ts_path.exists() else {"videos": {}}
+    except Exception:
+        ts_data = {"videos": {}}
+
+    now_br = datetime.datetime.now(tz_br)
+    now_iso = now_br.isoformat(timespec="minutes")
+    hour_br = now_br.hour
+
+    for v in all_videos:
+        if v.get("privacy") != "public":
+            continue
+        vid = v["id"]
+        entry = ts_data["videos"].setdefault(
+            vid,
+            {
+                "channel_key": v["channel_key"],
+                "channel_name": v["channel_name"],
+                "title": v["title"],
+                "published_at": v["published_at"],
+                "points": [],
+            },
+        )
+        pts = entry["points"]
+        # Evita duplicar ponto na mesma hora exata
+        if not pts or pts[-1].get("ts") != now_iso:
+            pts.append({"ts": now_iso, "hour_br": hour_br, "views": v["views"]})
+            entry["points"] = pts[-60:]  # Mantém últimos 60 pontos por vídeo
+
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    ts_path.write_text(json.dumps(ts_data, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    # Calcula crescimento (delta de views) por faixa horária para cada canal
+    growth_by_channel: dict[str, dict[str, int]] = {}
+    for entry in ts_data["videos"].values():
+        ch_name = entry.get("channel_name", "?")
+        buckets = growth_by_channel.setdefault(ch_name, {"manha_06_12": 0, "tarde_12_18": 0, "noite_18_24": 0})
+        pts = entry.get("points", [])
+        for i in range(1, len(pts)):
+            delta = max(0, int(pts[i]["views"]) - int(pts[i - 1]["views"]))
+            h = int(pts[i].get("hour_br", 12))
+            if 6 <= h < 12:
+                buckets["manha_06_12"] += delta
+            elif 12 <= h < 18:
+                buckets["tarde_12_18"] += delta
+            else:
+                buckets["noite_18_24"] += delta
+    return growth_by_channel
+
+
+def run_judge(channels_data: list[dict], all_videos: list[dict], growth_by_channel: dict) -> dict:
+    """O JUIZ (Agente Analista Global) avalia todos os canais, curva de crescimento por horário e gera veredito + horários ideais."""
     summary_for_ai = [
         {
             "canal": c["name"],
@@ -194,7 +247,10 @@ RESUMO DOS CANAIS:
 TOP VÍDEOS DA REDE:
 {json.dumps(top_vids, ensure_ascii=False, indent=2)}
 
-Dê um veredito semanal completo, direto, honesto e prático em Português do Brasil (geral da rede + o que mudar e melhorar em CADA canal).
+CRESCIMENTO REAL DE VIEWS POR FAIXA HORÁRIA (Brasília):
+{json.dumps(growth_by_channel, ensure_ascii=False, indent=2)}
+
+Dê um veredito semanal completo, direto, honesto e prático em Português do Brasil (geral da rede + o que mudar e melhorar em CADA canal + sugestão de melhor horário HH:MM entre 09:00 e 21:00 baseado na curva de crescimento).
 Responda EXCLUSIVAMENTE em JSON válido:
 {{
   "verdict_headline": "Frase curta de impacto resumindo o desempenho da semana",
@@ -211,6 +267,14 @@ Responda EXCLUSIVAMENTE em JSON válido:
     "Rei Do Reddit": "Veredito curto e o que melhorar neste canal",
     "JOGADA BILIONÁRIA": "Veredito curto e o que melhorar neste canal",
     "ISSO ACONTECEU": "Veredito curto e o que melhorar neste canal"
+  }},
+  "recommended_schedules": {{
+    "pt-BR-corpo": {{"hour": 10, "minute": 30, "reason": "motivo curto baseado nos dados"}},
+    "pt-BR": {{"hour": 10, "minute": 0, "reason": "motivo curto baseado nos dados"}},
+    "pt-BR-sobreviver": {{"hour": 15, "minute": 0, "reason": "motivo curto baseado nos dados"}},
+    "pt-BR-reddit": {{"hour": 16, "minute": 30, "reason": "motivo curto baseado nos dados"}},
+    "pt-BR-negocios": {{"hour": 17, "minute": 0, "reason": "motivo curto baseado nos dados"}},
+    "pt-BR-real": {{"hour": 18, "minute": 0, "reason": "motivo curto baseado nos dados"}}
   }}
 }}
 """
@@ -271,15 +335,17 @@ def main() -> int:
         else 0.0
     )
 
-    judge = run_judge(channels_data, all_videos)
-
     tz_br = datetime.timezone(datetime.timedelta(hours=-3))
+    growth_by_channel = update_views_timeseries(all_videos, tz_br)
+    judge = run_judge(channels_data, all_videos, growth_by_channel)
+
     dashboard_payload = {
         "updated_at": datetime.datetime.now(tz_br).strftime("%d/%m/%Y %H:%M (Brasília)"),
         "totals": totals,
         "best_video_overall": all_videos[0] if all_videos else None,
         "channels": channels_data,
         "all_videos": all_videos,
+        "growth_by_channel": growth_by_channel,
         "judge": judge,
     }
 
@@ -305,6 +371,31 @@ def main() -> int:
                 insights_file.read_text(encoding="utf-8"), encoding="utf-8"
             )
         insights_file.write_text(json.dumps(judge, indent=2, ensure_ascii=False), encoding="utf-8")
+
+        # Auto-ajusta horários no channels.json (com backup) baseado na curva real de views
+        rec_sched = judge.get("recommended_schedules") or {}
+        ch_cfg_path = ENGINE_DIR / "config" / "channels.json"
+        if rec_sched and ch_cfg_path.exists():
+            hist_dir = DATA_DIR / "insights_history"
+            hist_dir.mkdir(parents=True, exist_ok=True)
+            stamp = datetime.datetime.now(tz_br).strftime("%Y-%m-%d_%H%M")
+            (hist_dir / f"channels_backup_{stamp}.json").write_text(
+                ch_cfg_path.read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            ch_cfg = json.loads(ch_cfg_path.read_text(encoding="utf-8"))
+            changed = 0
+            for ckey, rec in rec_sched.items():
+                if ckey in ch_cfg.get("channels", {}) and isinstance(rec, dict):
+                    h = int(rec.get("hour", 12))
+                    m = int(rec.get("minute", 0))
+                    if 9 <= h <= 21 and 0 <= m <= 59:
+                        ch_cfg["channels"][ckey]["schedule_hour_local"] = h
+                        ch_cfg["channels"][ckey]["schedule_minute_local"] = m
+                        changed += 1
+            if changed:
+                ch_cfg_path.write_text(json.dumps(ch_cfg, indent=2, ensure_ascii=False), encoding="utf-8")
+                log_line("DASHBOARD", f"Juiz otimizou horários de {changed} canais em channels.json (backup salvo).")
+
         log_line("DASHBOARD", "Juiz em MODO ATIVO: backup salvo e analyst_insights.json atualizado.")
     else:
         log_line(
