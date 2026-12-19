@@ -1,40 +1,75 @@
-name: Mega Brain - Playwright Ao Vivo (30 min) + Resumo Diario (21h)
+name: Mega Brain - Playwright Ao Vivo (2m30s) + Resumo Diario (21h)
 
 on:
   schedule:
-    # Roda a cada 30 minutos (0 cota API) — Resumo do Dia atualiza 1x/dia as 21h BRT
-    - cron: "*/30 * * * *"
+    # Roda a cada 5 min com 2 ciclos internos (~2m30s cada) na branch 'data' (0 deploys Vercel, 0 cota API!)
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: megabrain-daily-playwright
-  cancel-in-progress: false
+  group: megabrain-live-playwright
+  cancel-in-progress: true
 
 jobs:
-  daily-sync:
+  live-sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - name: Instalar Playwright Chromium
         run: |
           pip install -q playwright
           playwright install chromium
           playwright install-deps chromium
-      - name: Coletar inscritos, views, likes e gerar Resumo do Dia (0 cota API)
+
+      - name: Executar 2 ciclos Playwright (~2m30s entre ciclos) e publicar na branch data
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          python playwright_collector.py
-      - name: Atualizar site (Vercel + GitHub Pages)
-        run: |
           git config user.name "MegaBrain Playwright Bot"
           git config user.email "bot@megabrain.local"
-          git add dashboard_data.json daily_snapshots.json
-          git diff --cached --quiet || (git commit -m "chore: atualizacao diaria Playwright + Resumo do Dia" && git pull --rebase origin main && git push)
+
+          # Traz o JSON mais recente da branch 'data' (se existir)
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch origin data
+            git show origin/data:dashboard_data.json > dashboard_data.json || true
+            git show origin/data:daily_snapshots.json > daily_snapshots.json || true
+          fi
+
+          push_data_branch() {
+            TMP_DATA=$(mktemp -d)
+            cp dashboard_data.json "$TMP_DATA/"
+            [ -f daily_snapshots.json ] && cp daily_snapshots.json "$TMP_DATA/"
+            git checkout -B data origin/data 2>/dev/null || git checkout --orphan data
+            git rm -rf . >/dev/null 2>&1 || true
+            cp "$TMP_DATA/dashboard_data.json" .
+            [ -f "$TMP_DATA/daily_snapshots.json" ] && cp "$TMP_DATA/daily_snapshots.json" .
+            git add dashboard_data.json daily_snapshots.json 2>/dev/null || git add dashboard_data.json
+            git commit -m "chore(live): atualiza metricas Playwright" || true
+            git push -f origin data
+            git checkout main
+            cp "$TMP_DATA/dashboard_data.json" .
+            [ -f "$TMP_DATA/daily_snapshots.json" ] && cp "$TMP_DATA/daily_snapshots.json" .
+            rm -rf "$TMP_DATA"
+          }
+
+          # Ciclo 1 (imediato)
+          python playwright_collector.py
+          push_data_branch
+
+          # Aguarda ~100s para completar ~2m30s ate o Ciclo 2
+          sleep 100
+
+          # Ciclo 2
+          python playwright_collector.py
+          push_data_branch

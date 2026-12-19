@@ -14,6 +14,7 @@ import datetime
 import json
 import re
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -441,7 +442,9 @@ def collect_via_playwright() -> dict[str, Any]:
         log_line("PW_COLLECTOR", "Mantendo Resumo do Dia atual (próximo resumo oficial às 21h BRT).")
 
     out = {
-        "updated_at": now_brt.strftime("%d/%m/%Y %H:%M (Brasília)"),
+        "updated_at": now_brt.strftime("%d/%m/%Y %H:%M:%S (Brasília)"),
+        "updated_at_ts": int(time.time()),
+        "refresh_interval_sec": 150,
         "totals": totals,
         "daily_summary": daily_summary,
         "best_video_overall": all_videos[0] if all_videos else None,

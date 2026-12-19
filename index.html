@@ -125,7 +125,7 @@
         <h1>⚖️ Mega Brain <span>Juiz & Analytics</span></h1>
         <p id="updatedAt">Carregando veredito semanal de todos os canais...</p>
       </div>
-      <div class="pill-live"><span class="dot"></span> Playwright Ao Vivo (30 min) • Resumo 1x/dia (21h)</div>
+      <div class="pill-live"><span class="dot"></span> <span id="refreshCountdown">Atualiza em 02:30</span> • Resumo 1x/dia (21h)</div>
     </header>
 
     <div class="channel-bar" id="channelBar"></div>
@@ -469,18 +469,55 @@
 
     document.getElementById("sortSelect").addEventListener("change", renderAll);
 
-    fetch("dashboard_data.json?t=" + Date.now())
-      .then(r => r.json())
-      .then(d => {
+    const LIVE_DATA_URL = "https://raw.githubusercontent.com/redzzz2001/megabrain-analytics/data/dashboard_data.json";
+    let nextRefreshAt = Date.now() + 150000;
+    let isFetching = false;
+
+    async function loadDashboardData() {
+      if (isFetching) return;
+      isFetching = true;
+      try {
+        let res = await fetch(LIVE_DATA_URL + "?t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) {
+          res = await fetch("dashboard_data.json?t=" + Date.now(), { cache: "no-store" });
+        }
+        const d = await res.json();
         DATA = d;
         document.getElementById("updatedAt").textContent = `Última coleta ao vivo: ${d.updated_at}`;
+        const intervalMs = (d.refresh_interval_sec || 150) * 1000;
+        if (d.updated_at_ts) {
+          const target = d.updated_at_ts * 1000 + intervalMs;
+          nextRefreshAt = target > Date.now() + 5000 ? target : Date.now() + intervalMs;
+        } else {
+          nextRefreshAt = Date.now() + intervalMs;
+        }
         renderJudge();
         renderChart();
         renderAll();
-      })
-      .catch(err => {
-        document.getElementById("updatedAt").textContent = "Erro ao carregar dashboard_data.json: " + err;
-      });
+      } catch (err) {
+        document.getElementById("updatedAt").textContent = "Erro ao carregar dados: " + err;
+        nextRefreshAt = Date.now() + 30000;
+      } finally {
+        isFetching = false;
+      }
+    }
+
+    function tickCountdown() {
+      const el = document.getElementById("refreshCountdown");
+      if (!el) return;
+      const diffSec = Math.max(0, Math.ceil((nextRefreshAt - Date.now()) / 1000));
+      const m = Math.floor(diffSec / 60);
+      const s = diffSec % 60;
+      if (diffSec === 0) {
+        el.textContent = "Atualizando agora...";
+        loadDashboardData();
+      } else {
+        el.textContent = `Tempo até atualizar: ${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      }
+    }
+
+    loadDashboardData();
+    setInterval(tickCountdown, 1000);
   </script>
 </body>
 </html>
