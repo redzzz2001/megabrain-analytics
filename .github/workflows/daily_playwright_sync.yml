@@ -50,14 +50,15 @@ jobs:
             TMP_DATA=$(mktemp -d)
             cp dashboard_data.json "$TMP_DATA/"
             [ -f daily_snapshots.json ] && cp daily_snapshots.json "$TMP_DATA/"
-            git checkout -B data origin/data 2>/dev/null || git checkout --orphan data
+            git checkout --orphan data_tmp
             git rm -rf . >/dev/null 2>&1 || true
             cp "$TMP_DATA/dashboard_data.json" .
             [ -f "$TMP_DATA/daily_snapshots.json" ] && cp "$TMP_DATA/daily_snapshots.json" .
             git add dashboard_data.json daily_snapshots.json 2>/dev/null || git add dashboard_data.json
             git commit -m "chore(live): atualiza metricas Playwright" || true
-            git push -f origin data
-            git checkout main
+            git push -f origin HEAD:data
+            git checkout -f main
+            git branch -D data_tmp >/dev/null 2>&1 || true
             cp "$TMP_DATA/dashboard_data.json" .
             [ -f "$TMP_DATA/daily_snapshots.json" ] && cp "$TMP_DATA/daily_snapshots.json" .
             rm -rf "$TMP_DATA"

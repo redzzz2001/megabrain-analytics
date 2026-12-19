@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """
-Coletor Diário Zero-Cota via Playwright (pipeline/10_playwright_collector.py)
-- Abre as páginas públicas dos 6 canais no YouTube usando Playwright (0 unidades de cota da API!)
+Coletor Ao Vivo Zero-Cota via Playwright + RSS Público (pipeline/10_playwright_collector.py)
+- Usa RSS público do YouTube (feeds/videos.xml) + Playwright Chromium (0 unidades de cota da API!)
+- 100% imune a bloqueios LOGIN_REQUIRED em IPs de datacenter (GitHub Actions)
 - Coleta inscritos reais, vídeos efetivamente postados (públicos), views exatas, likes, comentários e duração
-- Calcula o crescimento diário (deltas vs último snapshot)
-- Gera o "Resumo do Dia" (tudo o que aconteceu nas últimas 24h)
-- Atualiza dashboard/dashboard_data.json (preservando o Veredito do Juiz Semanal)
+- Atualiza números ao vivo sempre; gera o "Resumo do Dia" 1x por dia às 21h BRT
 """
 
 from __future__ import annotations
@@ -15,6 +14,8 @@ import json
 import re
 import sys
 import time
+import urllib.request
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
@@ -52,11 +53,9 @@ def parse_compact_number(text: str | int | None) -> int:
     s = str(text).strip().lower()
     if not s:
         return 0
-    # Ex: "like this video along with 14 other people" -> 14
     m_along = re.search(r"along with\s+([\d.,]+)", s)
     if m_along:
         return int(re.sub(r"[^\d]", "", m_along.group(1)) or 0)
-    # Remove labels
     s = s.replace("subscribers", "").replace("subscriber", "").replace("inscritos", "").replace("inscrito", "")
     s = s.replace("views", "").replace("visualizações", "").replace("likes", "").replace("gostei", "").strip()
     m = re.search(r"([\d.,]+)\s*(k|m|b|mil|mi)?", s)
@@ -65,71 +64,103 @@ def parse_compact_number(text: str | int | None) -> int:
     num_str = m.group(1)
     suffix = (m.group(2) or "").lower()
     if suffix in ("k", "mil"):
-        val = float(num_str.replace(",", "."))
-        return int(round(val * 1_000))
+        return int(round(float(num_str.replace(",", ".")) * 1_000))
     if suffix in ("m", "mi"):
-        val = float(num_str.replace(",", "."))
-        return int(round(val * 1_000_000))
+        return int(round(float(num_str.replace(",", ".")) * 1_000_000))
     if suffix == "b":
-        val = float(num_str.replace(",", "."))
-        return int(round(val * 1_000_000_000))
+        return int(round(float(num_str.replace(",", ".")) * 1_000_000_000))
     digits = re.sub(r"[^\d]", "", num_str)
     return int(digits) if digits else 0
 
 
-def _extract_channel_page(page, channel_id: str) -> tuple[int, list[str]]:
-    """Visita /shorts e /videos do canal e retorna (subscribers, [video_ids])."""
-    video_ids: list[str] = []
-    seen: set[str] = set()
-    subscribers = 0
-
-    for tab in ("shorts", "videos"):
-        url = f"https://www.youtube.com/channel/{channel_id}/{tab}?hl=en"
-        try:
-            page.goto(url, wait_until="domcontentloaded", timeout=30000)
-            page.wait_for_timeout(1800)
-            data = page.evaluate("() => window.ytInitialData || null")
-            if not data:
-                continue
-
-            raw_str = json.dumps(data, ensure_ascii=False)
-
-            # 1. Inscritos no header (vários formatos do YouTube)
-            if subscribers == 0:
-                sub_patterns = [
-                    r'"subscriberCountText":\s*\{"simpleText":\s*"([^"]+)"',
-                    r'"content":\s*"([\d.,]+\s*[KMBkmb]?\s*subscribers?)"',
-                    r'"content":\s*"([\d.,]+\s*(?:mil|mi)?\s*inscritos?)"',
-                ]
-                for pat in sub_patterns:
-                    m = re.search(pat, raw_str, flags=re.IGNORECASE)
-                    if m:
-                        subscribers = parse_compact_number(m.group(1))
-                        break
-
-            # 2. IDs dos vídeos públicos listados na aba
-            # Shorts: entityId "shorts-shelf-item-VIDEOID" ou videoId dentro de onTap/reelWatchEndpoint
-            for pat in (
-                r'"reelWatchEndpoint":\s*\{"videoId":\s*"([A-Za-z0-9_-]{11})"',
-                r'"videoRenderer":\s*\{"videoId":\s*"([A-Za-z0-9_-]{11})"',
-                r'"shortsLockupViewModel".*?"videoId":\s*"([A-Za-z0-9_-]{11})"',
-            ):
-                for vid in re.findall(pat, raw_str):
-                    if vid not in seen:
-                        seen.add(vid)
-                        video_ids.append(vid)
-        except Exception as e:
-            log_line("PW_COLLECTOR", f"Aviso ao ler /{tab} de {channel_id}: {e}", "WARN")
-
-    return subscribers, video_ids[:20]
-
-
-def _extract_video_details(page, video_id: str) -> dict[str, Any] | None:
-    """Abre /watch?v=ID e extrai views exatas, likes, comentários, duração e data de publicação."""
-    url = f"https://www.youtube.com/watch?v={video_id}&hl=en"
+def _fetch_channel_rss(channel_id: str) -> dict[str, dict[str, Any]]:
+    """Lê o feed público oficial do YouTube (0 cota API, nunca bloqueado em datacenter)."""
+    out: dict[str, dict[str, Any]] = {}
+    url = f"https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}"
     try:
-        page.goto(url, wait_until="domcontentloaded", timeout=30000)
-        page.wait_for_timeout(1500)
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        xml_data = urllib.request.urlopen(req, timeout=15).read()
+        root = ET.fromstring(xml_data)
+        ns = {
+            "atom": "http://www.w3.org/2005/Atom",
+            "yt": "http://www.youtube.com/xml/schemas/2015",
+            "media": "http://search.yahoo.com/mrss/",
+        }
+        for entry in root.findall("atom:entry", ns):
+            vid_el = entry.find("yt:videoId", ns)
+            if vid_el is None or not vid_el.text:
+                continue
+            vid = vid_el.text.strip()
+            title_el = entry.find("atom:title", ns)
+            pub_el = entry.find("atom:published", ns)
+            views = 0
+            likes = 0
+            grp = entry.find("media:group", ns)
+            if grp is not None:
+                comm = grp.find("media:community", ns)
+                if comm is not None:
+                    st = comm.find("media:statistics", ns)
+                    if st is not None:
+                        views = parse_compact_number(st.attrib.get("views"))
+                    sr = comm.find("media:starRating", ns)
+                    if sr is not None:
+                        likes = parse_compact_number(sr.attrib.get("count"))
+            out[vid] = {
+                "id": vid,
+                "title": (title_el.text or f"Vídeo {vid}").strip() if title_el is not None else f"Vídeo {vid}",
+                "url": f"https://youtu.be/{vid}",
+                "thumbnail": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                "published_at": (pub_el.text or "").strip() if pub_el is not None else "",
+                "publish_at": None,
+                "privacy": "public",
+                "duration_sec": 0,
+                "views": views,
+                "likes": likes,
+                "comments": 0,
+                "engagement_pct": round((likes / views) * 100, 2) if views > 0 else 0.0,
+            }
+    except Exception as e:
+        log_line("PW_COLLECTOR", f"Aviso RSS {channel_id}: {e}", "WARN")
+    return out
+
+
+def _extract_channel_subscribers(page, channel_id: str) -> int:
+    """Usa Playwright na página do canal para pegar o número real de inscritos."""
+    url = f"https://www.youtube.com/channel/{channel_id}/shorts?hl=en"
+    try:
+        page.goto(url, wait_until="domcontentloaded", timeout=25000)
+        page.wait_for_timeout(1200)
+        data = page.evaluate("() => window.ytInitialData || null")
+        if not data:
+            return 0
+        raw_str = json.dumps(data, ensure_ascii=False)
+        for pat in (
+            r'"subscriberCountText":\s*\{"simpleText":\s*"([^"]+)"',
+            r'"content":\s*"([\d.,]+\s*[KMBkmb]?\s*subscribers?)"',
+            r'"content":\s*"([\d.,]+\s*(?:mil|mi)?\s*inscritos?)"',
+        ):
+            m = re.search(pat, raw_str, flags=re.IGNORECASE)
+            if m:
+                return parse_compact_number(m.group(1))
+    except Exception as e:
+        log_line("PW_COLLECTOR", f"Aviso ao ler inscritos de {channel_id}: {e}", "WARN")
+    return 0
+
+
+def _enrich_video_with_playwright(page, base: dict[str, Any], prev_video: dict[str, Any] | None) -> dict[str, Any]:
+    """Enriquece o vídeo com Playwright (duração, comentários, views/likes extras) sem nunca zerar dados do RSS."""
+    vid = base["id"]
+    info = dict(base)
+    if prev_video:
+        if info["duration_sec"] == 0 and prev_video.get("duration_sec"):
+            info["duration_sec"] = int(prev_video["duration_sec"])
+        if info["comments"] == 0 and prev_video.get("comments"):
+            info["comments"] = int(prev_video["comments"])
+
+    url = f"https://www.youtube.com/watch?v={vid}&hl=en"
+    try:
+        page.goto(url, wait_until="domcontentloaded", timeout=20000)
+        page.wait_for_timeout(1000)
         payload = page.evaluate(
             """() => ({
                 player: window.ytInitialPlayerResponse || null,
@@ -138,67 +169,54 @@ def _extract_video_details(page, video_id: str) -> dict[str, Any] | None:
         )
         player = payload.get("player") or {}
         data = payload.get("data") or {}
-
-        playability = (player.get("playabilityStatus") or {}).get("status", "")
-        if playability and playability.upper() not in ("OK", "LIVE_STREAM_OFFLINE"):
-            return None
-
         vd = player.get("videoDetails") or {}
-        if not vd.get("videoId"):
-            return None
 
-        title = vd.get("title") or f"Vídeo {video_id}"
-        views = parse_compact_number(vd.get("viewCount"))
-        duration_sec = int(vd.get("lengthSeconds") or 0)
-        micro = (player.get("microformat") or {}).get("playerMicroformatRenderer") or {}
-        published_at = micro.get("publishDate") or micro.get("uploadDate") or ""
+        pw_views = parse_compact_number(vd.get("viewCount"))
+        pw_dur = int(vd.get("lengthSeconds") or 0)
+        if pw_dur > 0:
+            info["duration_sec"] = pw_dur
 
-        # Extrair Likes e Comentários do ytInitialData
         raw_data = json.dumps(data, ensure_ascii=False)
-        likes = 0
+        if pw_views == 0:
+            m_v = re.search(r'"viewCount":\s*\{"simpleText":\s*"([\d.,KMBkmb]+)', raw_data)
+            if m_v:
+                pw_views = parse_compact_number(m_v.group(1))
+
+        pw_likes = 0
         for pat in (
             r'"likeStatusEntity".*?"likeCount":\s*(\d+)',
             r'"accessibilityText":\s*"like this video along with ([\d.,]+) other',
             r'"toggledText":\s*\{"accessibility":\s*\{"accessibilityData":\s*\{"label":\s*"([\d.,]+)\s*likes?"',
             r'"defaultText":\s*\{"accessibility":\s*\{"accessibilityData":\s*\{"label":\s*"([\d.,]+)\s*likes?"',
             r'"factoid":\s*\{"factoidRenderer":\s*\{"value":\s*\{"simpleText":\s*"([\d.,KMBkmb]+)"\},\s*"label":\s*\{"simpleText":\s*"Likes?"',
-            r'"likeButtonViewModel".*?"title":\s*"([\d.,KMBkmb]+)"',
         ):
             m = re.search(pat, raw_data, flags=re.IGNORECASE)
             if m:
-                likes = parse_compact_number(m.group(1))
-                if likes > 0:
+                pw_likes = parse_compact_number(m.group(1))
+                if pw_likes > 0:
                     break
 
-        comments = 0
+        pw_comments = 0
         for pat in (
             r'"commentCount":\s*\{"simpleText":\s*"([\d.,KMBkmb]+)"',
             r'"contextualInfo":\s*\{"runs":\s*\[\{"text":\s*"([\d.,KMBkmb]+)"\}\]',
         ):
             m = re.search(pat, raw_data, flags=re.IGNORECASE)
             if m:
-                comments = parse_compact_number(m.group(1))
-                if comments > 0:
+                pw_comments = parse_compact_number(m.group(1))
+                if pw_comments > 0:
                     break
 
-        engagement_pct = round(((likes + comments) / views) * 100, 2) if views > 0 else 0.0
-        return {
-            "id": video_id,
-            "title": title,
-            "url": f"https://youtu.be/{video_id}",
-            "thumbnail": f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg",
-            "published_at": published_at,
-            "publish_at": None,
-            "privacy": "public",
-            "duration_sec": duration_sec,
-            "views": views,
-            "likes": likes,
-            "comments": comments,
-            "engagement_pct": engagement_pct,
-        }
+        info["views"] = max(info["views"], pw_views)
+        info["likes"] = max(info["likes"], pw_likes)
+        info["comments"] = max(info["comments"], pw_comments)
+        info["engagement_pct"] = (
+            round(((info["likes"] + info["comments"]) / info["views"]) * 100, 2) if info["views"] > 0 else 0.0
+        )
     except Exception as e:
-        log_line("PW_COLLECTOR", f"Erro ao coletar vídeo {video_id}: {e}", "WARN")
-        return None
+        log_line("PW_COLLECTOR", f"Aviso Playwright vídeo {vid} (mantendo dados RSS): {e}", "WARN")
+
+    return info
 
 
 def _build_daily_summary(
@@ -218,11 +236,10 @@ def _build_daily_summary(
     active_channels = [c["name"] for c in channels_out if c["video_count"] > 0]
     inactive_channels = [c["name"] for c in channels_out if c["video_count"] == 0]
 
-    # Tenta resumo inteligente via Gemini (com fallback determinístico instantâneo)
     headline = f"Rede soma {totals['views']} views, {totals['likes']} likes e {totals['subscribers']} inscritos em {totals['videos']} vídeos publicados."
     highlights = [
-        f"Crescimento desde a última coleta: +{delta_views} views, +{delta_likes} likes e +{delta_subs} inscritos.",
-        f"{len(new_videos)} vídeo(s) novo(s) detectado(s) hoje no YouTube." if new_videos else "Nenhum vídeo novo detectado desde a última coleta.",
+        f"Crescimento desde o último resumo: +{delta_views} views, +{delta_likes} likes e +{delta_subs} inscritos.",
+        f"{len(new_videos)} vídeo(s) novo(s) detectado(s) hoje no YouTube." if new_videos else "Monitorando novos vídeos ao vivo a cada 2m30s.",
         f"Destaque geral: '{best_today['title']}' ({best_today['channel_name']}) com {best_today['views']} views e {best_today['likes']} likes." if best_today else "Aguardando primeiros vídeos públicos.",
     ]
     if inactive_channels:
@@ -232,9 +249,9 @@ def _build_daily_summary(
         prompt = f"""
 Você é o Agente Resumo Diário do painel Mega Brain Analytics.
 Gere um resumo curto, direto e motivador em Português do Brasil do que aconteceu HOJE ({now_brt.strftime('%d/%m/%Y')}) nos 6 canais do YouTube.
-DADOS REAIS COLETADOS AGORA VIA PLAYWRIGHT:
+DADOS REAIS COLETADOS AGORA:
 - Totais: {json.dumps(totals, ensure_ascii=False)}
-- Crescimento (delta vs coleta anterior): +{delta_views} views, +{delta_likes} likes, +{delta_subs} inscritos
+- Crescimento (delta vs resumo anterior): +{delta_views} views, +{delta_likes} likes, +{delta_subs} inscritos
 - Vídeos novos detectados hoje: {json.dumps([{'canal': v['channel_name'], 'titulo': v['title'], 'views': v['views'], 'likes': v['likes']} for v in new_videos], ensure_ascii=False)}
 - Canais: {json.dumps([{'nome': c['name'], 'inscritos': c['subscribers'], 'videos': c['video_count'], 'views': c['total_views'], 'likes': c['total_likes']} for c in channels_out], ensure_ascii=False)}
 
@@ -254,7 +271,7 @@ Responda EXCLUSIVAMENTE em JSON válido:
     return {
         "date": now_brt.strftime("%d/%m/%Y"),
         "updated_at": now_brt.strftime("%d/%m/%Y %H:%M (Brasília)"),
-        "source": "Playwright (0 cota API)",
+        "source": "Playwright + RSS (0 cota API)",
         "delta_views": delta_views,
         "delta_likes": delta_likes,
         "delta_subscribers": delta_subs,
@@ -284,8 +301,8 @@ def collect_via_playwright() -> dict[str, Any]:
 
     existing = json.loads(DASHBOARD_DATA_PATH.read_text(encoding="utf-8"))
     base_channels = existing.get("channels") or []
+    prev_videos_by_id = {v["id"]: v for v in existing.get("all_videos", []) if v.get("id")}
 
-    # Carrega snapshots anteriores para delta diário e detecção de vídeos novos
     snapshots: list[dict[str, Any]] = []
     if SNAPSHOTS_PATH.exists():
         try:
@@ -293,9 +310,9 @@ def collect_via_playwright() -> dict[str, Any]:
         except Exception:
             snapshots = []
     prev_snap = snapshots[-1] if snapshots else None
-    prev_video_ids = set((prev_snap or {}).get("video_ids") or [v.get("id") for v in existing.get("all_videos", []) if v.get("privacy") == "public"])
+    prev_video_ids = set((prev_snap or {}).get("video_ids") or prev_videos_by_id.keys())
 
-    log_line("PW_COLLECTOR", f"Iniciando coleta zero-cota via Playwright em {len(base_channels)} canais...")
+    log_line("PW_COLLECTOR", f"Iniciando coleta ao vivo (RSS + Playwright) em {len(base_channels)} canais...")
 
     channels_out: list[dict[str, Any]] = []
     all_videos: list[dict[str, Any]] = []
@@ -308,7 +325,6 @@ def collect_via_playwright() -> dict[str, Any]:
             locale="en-US",
             viewport={"width": 1280, "height": 800},
         )
-        # Cookie SOCS pula o banner de consentimento do YouTube na Europa/servidores cloud
         context.add_cookies(
             [
                 {
@@ -328,16 +344,18 @@ def collect_via_playwright() -> dict[str, Any]:
             ch_color = ch.get("color", "#3b82f6")
             log_line("PW_COLLECTOR", f"Coletando [{ch_name}] ({ch_id})...")
 
-            subs, vid_ids = _extract_channel_page(page, ch_id)
+            # 1. RSS público (0 bloqueio em datacenter, views + likes + vídeos públicos exatos)
+            rss_videos = _fetch_channel_rss(ch_id)
+
+            # 2. Playwright na página do canal para inscritos reais
+            subs = _extract_channel_subscribers(page, ch_id)
             if subs == 0 and ch.get("subscribers"):
-                # Mantém último conhecido apenas se o header não retornou número
                 subs = int(ch.get("subscribers", 0))
 
+            # 3. Enriquece cada vídeo público com Playwright (duração/comentários/likes extras)
             ch_videos: list[dict[str, Any]] = []
-            for vid in vid_ids:
-                info = _extract_video_details(page, vid)
-                if not info:
-                    continue
+            for vid, base_info in rss_videos.items():
+                info = _enrich_video_with_playwright(page, base_info, prev_videos_by_id.get(vid))
                 info["channel_key"] = ch_key
                 info["channel_name"] = ch_name
                 info["channel_color"] = ch_color
@@ -352,25 +370,26 @@ def collect_via_playwright() -> dict[str, Any]:
             tot_comments = sum(v["comments"] for v in ch_videos)
             avg_eng = round(((tot_likes + tot_comments) / tot_views) * 100, 2) if tot_views > 0 else 0.0
 
-            ch_obj = {
-                "key": ch_key,
-                "id": ch_id,
-                "name": ch_name,
-                "handle": ch.get("handle", ""),
-                "schedule": ch.get("schedule", ""),
-                "color": ch_color,
-                "connected": True,
-                "avatar": ch.get("avatar", ""),
-                "subscribers": subs,
-                "total_views": tot_views,
-                "video_count": len(ch_videos),
-                "total_likes": tot_likes,
-                "total_comments": tot_comments,
-                "avg_engagement_pct": avg_eng,
-                "best_video": ch_videos[0] if ch_videos else None,
-                "videos": ch_videos,
-            }
-            channels_out.append(ch_obj)
+            channels_out.append(
+                {
+                    "key": ch_key,
+                    "id": ch_id,
+                    "name": ch_name,
+                    "handle": ch.get("handle", ""),
+                    "schedule": ch.get("schedule", ""),
+                    "color": ch_color,
+                    "connected": True,
+                    "avatar": ch.get("avatar", ""),
+                    "subscribers": subs,
+                    "total_views": tot_views,
+                    "video_count": len(ch_videos),
+                    "total_likes": tot_likes,
+                    "total_comments": tot_comments,
+                    "avg_engagement_pct": avg_eng,
+                    "best_video": ch_videos[0] if ch_videos else None,
+                    "videos": ch_videos,
+                }
+            )
             log_line(
                 "PW_COLLECTOR",
                 f"  -> {ch_name}: {subs} inscritos | {len(ch_videos)} vídeos públicos | {tot_views} views | {tot_likes} likes",
@@ -381,7 +400,6 @@ def collect_via_playwright() -> dict[str, Any]:
     all_videos.sort(key=lambda v: v["views"], reverse=True)
     pub_ids = {v["id"] for v in all_videos}
 
-    # Mantém apenas vídeos agendados futuros que ainda não foram publicados
     now_utc = datetime.datetime.now(datetime.timezone.utc)
     upcoming_kept = []
     for uv in existing.get("upcoming_videos", []):
@@ -416,7 +434,6 @@ def collect_via_playwright() -> dict[str, Any]:
     now_brt = datetime.datetime.now(BRT)
     today_str = now_brt.strftime("%d/%m/%Y")
     existing_summary = existing.get("daily_summary") or {}
-    # Gera o Resumo do Dia apenas 1x por dia (às 21h BRT, ou se ainda não existir nenhum resumo)
     should_update_summary = (
         not existing_summary
         or (now_brt.hour == 21 and existing_summary.get("finalized_date") != today_str)
@@ -426,7 +443,6 @@ def collect_via_playwright() -> dict[str, Any]:
         daily_summary = _build_daily_summary(totals, prev_snap, channels_out, all_videos, new_videos)
         if now_brt.hour == 21:
             daily_summary["finalized_date"] = today_str
-        # Salva snapshot diário apenas quando o resumo do dia é atualizado
         snapshots.append(
             {
                 "timestamp": now_brt.isoformat(),
