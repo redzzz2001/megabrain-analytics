@@ -124,15 +124,17 @@ def _fetch_channel_rss(channel_id: str) -> dict[str, dict[str, Any]]:
     return out
 
 
-def _extract_channel_subscribers(page, channel_id: str) -> int:
-    """Usa Playwright na página do canal para pegar o número real de inscritos."""
+def _extract_channel_shorts_and_subs(page, channel_id: str) -> tuple[int, dict[str, dict[str, Any]]]:
+    """Usa Playwright em /shorts para pegar inscritos reais + TODOS os Shorts públicos (mesmo fora do RSS)."""
     url = f"https://www.youtube.com/channel/{channel_id}/shorts?hl=en"
+    subs = 0
+    found: dict[str, dict[str, Any]] = {}
     try:
         page.goto(url, wait_until="domcontentloaded", timeout=25000)
-        page.wait_for_timeout(1200)
+        page.wait_for_timeout(1400)
         data = page.evaluate("() => window.ytInitialData || null")
         if not data:
-            return 0
+            return 0, {}
         raw_str = json.dumps(data, ensure_ascii=False)
         for pat in (
             r'"subscriberCountText":\s*\{"simpleText":\s*"([^"]+)"',
@@ -141,10 +143,51 @@ def _extract_channel_subscribers(page, channel_id: str) -> int:
         ):
             m = re.search(pat, raw_str, flags=re.IGNORECASE)
             if m:
-                return parse_compact_number(m.group(1))
+                subs = parse_compact_number(m.group(1))
+                break
+
+        # Extrai Shorts diretamente do ytInitialData da aba /shorts (nunca bloqueado por LOGIN_REQUIRED!)
+        def walk(node):
+            if isinstance(node, dict):
+                if "shortsLockupViewModel" in node:
+                    vm = node["shortsLockupViewModel"]
+                    vid = (
+                        vm.get("onTap", {})
+                        .get("innertubeCommand", {})
+                        .get("reelWatchEndpoint", {})
+                        .get("videoId")
+                    )
+                    if vid and len(vid) == 11:
+                        acc = str(vm.get("accessibilityText") or "")
+                        ov = vm.get("overlayMetadata") or {}
+                        title = (ov.get("primaryText") or {}).get("content") or acc.split(",")[0] or f"Short {vid}"
+                        views_txt = (ov.get("secondaryText") or {}).get("content") or acc
+                        m_vw = re.search(r"([\d.,]+\s*[KMBkmb]?)\s*(?:views?|visualiza)", views_txt, re.I)
+                        views = parse_compact_number(m_vw.group(1)) if m_vw else 0
+                        found[vid] = {
+                            "id": vid,
+                            "title": title.strip(),
+                            "url": f"https://youtu.be/{vid}",
+                            "thumbnail": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                            "published_at": "",
+                            "publish_at": None,
+                            "privacy": "public",
+                            "duration_sec": 60,
+                            "views": views,
+                            "likes": 0,
+                            "comments": 0,
+                            "engagement_pct": 0.0,
+                        }
+                for v in node.values():
+                    walk(v)
+            elif isinstance(node, list):
+                for item in node:
+                    walk(item)
+
+        walk(data)
     except Exception as e:
-        log_line("PW_COLLECTOR", f"Aviso ao ler inscritos de {channel_id}: {e}", "WARN")
-    return 0
+        log_line("PW_COLLECTOR", f"Aviso ao ler /shorts de {channel_id}: {e}", "WARN")
+    return subs, found
 
 
 def _enrich_video_with_playwright(page, base: dict[str, Any], prev_video: dict[str, Any] | None) -> dict[str, Any]:
@@ -344,17 +387,25 @@ def collect_via_playwright() -> dict[str, Any]:
             ch_color = ch.get("color", "#3b82f6")
             log_line("PW_COLLECTOR", f"Coletando [{ch_name}] ({ch_id})...")
 
-            # 1. RSS público (0 bloqueio em datacenter, views + likes + vídeos públicos exatos)
+            # 1. RSS público + 2. Playwright /shorts (garante 100% dos vídeos de todos os 6 canais!)
             rss_videos = _fetch_channel_rss(ch_id)
-
-            # 2. Playwright na página do canal para inscritos reais
-            subs = _extract_channel_subscribers(page, ch_id)
+            subs, pw_shorts = _extract_channel_shorts_and_subs(page, ch_id)
             if subs == 0 and ch.get("subscribers"):
                 subs = int(ch.get("subscribers", 0))
 
+            merged_videos = dict(pw_shorts)
+            for vid, rinfo in rss_videos.items():
+                if vid in merged_videos:
+                    merged_videos[vid]["views"] = max(merged_videos[vid]["views"], rinfo["views"])
+                    merged_videos[vid]["likes"] = max(merged_videos[vid]["likes"], rinfo["likes"])
+                    merged_videos[vid]["published_at"] = rinfo["published_at"] or merged_videos[vid]["published_at"]
+                    merged_videos[vid]["title"] = rinfo["title"] or merged_videos[vid]["title"]
+                else:
+                    merged_videos[vid] = rinfo
+
             # 3. Enriquece cada vídeo público com Playwright (duração/comentários/likes extras)
             ch_videos: list[dict[str, Any]] = []
-            for vid, base_info in rss_videos.items():
+            for vid, base_info in merged_videos.items():
                 info = _enrich_video_with_playwright(page, base_info, prev_videos_by_id.get(vid))
                 info["channel_key"] = ch_key
                 info["channel_name"] = ch_name

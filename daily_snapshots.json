@@ -17,5 +17,28 @@
       "Bg-wtQdtwD0",
       "WFDj4LZuhMI"
     ]
+  },
+  {
+    "timestamp": "2026-12-19T21:04:58.154006-03:00",
+    "date": "2026-12-19",
+    "totals": {
+      "channels_connected": 6,
+      "channels_total": 6,
+      "subscribers": 12,
+      "views": 2605,
+      "likes": 39,
+      "comments": 1,
+      "videos": 7,
+      "avg_engagement_pct": 1.54
+    },
+    "video_ids": [
+      "2nWnOrSC8lo",
+      "4h1qhRYpTh4",
+      "Bg-wtQdtwD0",
+      "Ix1I1vji2nQ",
+      "WFDj4LZuhMI",
+      "laBzcLDCl9Y",
+      "wccjcGE7HsY"
+    ]
   }
 ]
