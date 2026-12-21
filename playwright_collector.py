@@ -485,14 +485,16 @@ def collect_via_playwright() -> dict[str, Any]:
     now_brt = datetime.datetime.now(BRT)
     today_str = now_brt.strftime("%d/%m/%Y")
     existing_summary = existing.get("daily_summary") or {}
+    # Gera o Resumo do Dia 1x por dia (se a data mudou ou ao fechar o dia a partir das 21h BRT)
     should_update_summary = (
         not existing_summary
-        or (now_brt.hour == 21 and existing_summary.get("finalized_date") != today_str)
+        or existing_summary.get("date") != today_str
+        or (now_brt.hour >= 21 and existing_summary.get("finalized_date") != today_str)
     )
 
     if should_update_summary:
         daily_summary = _build_daily_summary(totals, prev_snap, channels_out, all_videos, new_videos)
-        if now_brt.hour == 21:
+        if now_brt.hour >= 21:
             daily_summary["finalized_date"] = today_str
         snapshots.append(
             {
