@@ -32,7 +32,7 @@ export default async function handler(req, res) {
     };
 
     const scrapeChannel = async (ch) => {
-      const cid = ch.channel_id;
+      const cid = ch.id || ch.channel_id;
       if (!cid) return ch;
 
       const existingById = {};
