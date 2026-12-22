@@ -187,6 +187,9 @@ export default async function handler(req, res) {
     const out = {
       ...data,
       generated_at: brtStr,
+      updated_at: brtStr + " (Brasília • Ao Vivo)",
+      updated_at_ts: Math.floor(Date.now() / 1000),
+      refresh_interval_sec: 150,
       collector_mode: "vercel_live_2m30s",
       totals: {
         ...(data.totals || {}),
