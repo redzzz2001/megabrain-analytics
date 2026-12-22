@@ -97,7 +97,10 @@ export default async function handler(req, res) {
                   || (vm?.entityId || "").replace("shorts-shelf-item-", "");
                 if (vid && vid.length === 11) {
                   const title = vm?.overlayMetadata?.primaryText?.content || "";
-                  const viewsTxt = vm?.overlayMetadata?.secondaryText?.content || vm?.accessibilityText || "";
+                  const secTxt = vm?.overlayMetadata?.secondaryText?.content || "";
+                  const accTxt = vm?.accessibilityText || "";
+                  const accViewsM = accTxt.match(/([\d.,]+\s*(?:mil|k|mi|m|bi|b)?\s*(?:visualiza|view)|nenhuma\s+visualiza|no\s+views)/i);
+                  const viewsTxt = secTxt || (accViewsM ? accViewsM[1] : "");
                   const views = parsePtNumber(viewsTxt);
                   liveVids[vid] = {
                     id: vid,
