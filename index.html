@@ -1469,53 +1469,93 @@
 
     function checkAndNotifyChanges(d) {
       if (!d || !("Notification" in window) || Notification.permission !== "granted") return;
-      const KEY = "mb_notify_state_v1";
+      const KEY = "mb_notify_state_v2";
       const prevRaw = localStorage.getItem(KEY);
       const pubVideos = (d.all_videos || []).filter(isPublicVideo);
-      const currState = {
-        pubIds: pubVideos.map(v => v.id),
-        over1kIds: pubVideos.filter(v => Number(v.views || 0) >= 1000).map(v => v.id),
-        judgeAt: d.judge?.updated_at || "",
-        researchDate: d.research?.date || ""
-      };
+      const nowMs = Date.now();
+      const TWO_HOURS_MS = 2 * 3600 * 1000;
+
       if (!prevRaw) {
-        localStorage.setItem(KEY, JSON.stringify(currState));
+        // Primeira carga: memoriza TODOS os vídeos atuais silenciosamente (nunca dispara spam de vídeos antigos!)
+        localStorage.setItem(KEY, JSON.stringify({
+          pubIds: pubVideos.map(v => v.id),
+          over1kIds: pubVideos.filter(v => Number(v.views || 0) >= 1000).map(v => v.id),
+          judgeAt: d.judge?.updated_at || "",
+          researchDate: d.research?.date || ""
+        }));
         return;
       }
+
       try {
         const prev = JSON.parse(prevRaw);
-        const prevSet = new Set(prev.pubIds || []);
-        const prev1kSet = new Set(prev.over1kIds || []);
+        // UNIÃO CUMULATIVA: nunca esquece um vídeo já visto (impede notificação repetida se a API oscilar!)
+        const seenPubSet = new Set(prev.pubIds || []);
+        const seen1kSet = new Set(prev.over1kIds || []);
+        const freshNewVids = [];
+        const fresh1kVids = [];
+
         for (const v of pubVideos) {
-          if (!prevSet.has(v.id)) {
-            sendBrowserNotification(
-              `Novo vídeo no ar · ${v.channel_name}`,
-              v.title,
-              v.url || "https://analytics-yred.vercel.app/"
-            );
+          if (!seenPubSet.has(v.id)) {
+            seenPubSet.add(v.id);
+            const pubMs = v.published_at ? new Date(v.published_at).getTime() : 0;
+            // SÓ notifica se o vídeo realmente foi publicado há menos de 2 horas!
+            if (pubMs && !isNaN(pubMs) && (nowMs - pubMs) <= TWO_HOURS_MS) {
+              freshNewVids.push(v);
+            }
           }
-          if (Number(v.views || 0) >= 1000 && !prev1kSet.has(v.id)) {
-            sendBrowserNotification(
-              `1.000 views batidas! · ${v.channel_name}`,
-              `O vídeo "${v.title}" alcançou 1.000 visualizações, clique para ver!`,
-              v.url || "https://analytics-yred.vercel.app/"
-            );
+          if (Number(v.views || 0) >= 1000 && !seen1kSet.has(v.id)) {
+            seen1kSet.add(v.id);
+            fresh1kVids.push(v);
           }
         }
-        if (currState.judgeAt && currState.judgeAt !== prev.judgeAt) {
+
+        // Salva estado atualizado ANTES de disparar notificações
+        localStorage.setItem(KEY, JSON.stringify({
+          pubIds: Array.from(seenPubSet).slice(-1500),
+          over1kIds: Array.from(seen1kSet).slice(-1500),
+          judgeAt: d.judge?.updated_at || prev.judgeAt || "",
+          researchDate: d.research?.date || prev.researchDate || ""
+        }));
+
+        if (freshNewVids.length === 1) {
+          const v = freshNewVids[0];
+          sendBrowserNotification(`Novo vídeo no ar · ${v.channel_name}`, v.title, v.url || "https://analytics-yred.vercel.app/");
+        } else if (freshNewVids.length > 1) {
+          sendBrowserNotification(
+            `${freshNewVids.length} novos vídeos no ar!`,
+            freshNewVids.slice(0, 3).map(v => `${v.channel_name}: ${v.title}`).join(" · "),
+            "https://analytics-yred.vercel.app/"
+          );
+        }
+
+        if (fresh1kVids.length === 1) {
+          const v = fresh1kVids[0];
+          sendBrowserNotification(
+            `1.000 views batidas! · ${v.channel_name}`,
+            `O vídeo "${v.title}" alcançou 1.000 visualizações!`,
+            v.url || "https://analytics-yred.vercel.app/"
+          );
+        } else if (fresh1kVids.length > 1) {
+          sendBrowserNotification(
+            `${fresh1kVids.length} vídeos bateram 1.000 views!`,
+            fresh1kVids.slice(0, 3).map(v => v.channel_name).join(", "),
+            "https://analytics-yred.vercel.app/"
+          );
+        }
+
+        if (d.judge?.updated_at && d.judge.updated_at !== prev.judgeAt) {
           sendBrowserNotification(
             `Veredito do Juiz IA · Nota ${d.judge?.score_network ?? "--"}/100`,
             d.judge?.verdict_headline || "Novo veredito e otimizações aplicadas!"
           );
         }
-        if (currState.researchDate && currState.researchDate !== prev.researchDate) {
+        if (d.research?.date && d.research.date !== prev.researchDate) {
           sendBrowserNotification(
-            `Pesquisador Diário · Dia ${d.research?.project_day || getProjectDay()}`,
-            `Tendências prontas para os 6 canais: ${(d.research?.top_brazil_trends || []).slice(0, 3).join(", ")}`
+            `Pesquisador · Dia ${d.research?.project_day || getProjectDay()}`,
+            `Tendências prontas: ${(d.research?.top_brazil_trends || []).slice(0, 3).join(", ")}`
           );
         }
       } catch (_) {}
-      localStorage.setItem(KEY, JSON.stringify(currState));
     }
 
     function getScopedVideos() {
@@ -1928,7 +1968,8 @@
       const elBoss = document.getElementById("badgeBoss");
       if (elBoss) {
         const bDec = DATA?.boss?.decisions || [];
-        elBoss.textContent = bDec.length;
+        const vChk = DATA?.visual_qc?.checks || [];
+        elBoss.textContent = bDec.length + vChk.length;
       }
 
       if (prevBadgeCounts.pub !== null && pubN > prevBadgeCounts.pub) {
@@ -2455,6 +2496,37 @@
         `;
       }).join("") : `<div class="empty-state">O Chefe (Groq · GPT-OSS 20B) está em modo rigoroso (nota 80+)! Assim que os próximos vídeos rodarem, todas as aprovações e recusas aparecem aqui ao vivo.</div>`;
 
+      const vqc = DATA?.visual_qc || {};
+      const vStats = vqc.stats || { approved: 0, blocked: 0 };
+      const allVChecks = vqc.checks || [];
+      const vChecks = activeChannel === "ALL" ? allVChecks : allVChecks.filter(x => x.channel_key === activeChannel);
+      const chNamesMap = {};
+      for (const c of (DATA?.channels || [])) chNamesMap[c.key] = c.name;
+
+      const vListHtml = vChecks.length ? vChecks.map(x => {
+        const ok = !!x.approved;
+        const badgeStyle = ok
+          ? "color:#4ade80;background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.35);"
+          : "color:#f87171;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);";
+        return `
+          <div class="judge-box" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--text);">
+                <span class="ch-dot" style="background:${chColors[x.channel_key] || '#38bdf8'}"></span>
+                ${chNamesMap[x.channel_key] || x.channel_key}
+              </span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="num" style="font-size:11.5px;color:var(--text-3);">${x.timestamp || ""}</span>
+                <span class="num" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;${badgeStyle}">${ok ? "✓ VISUAL OK" : "🚫 BLOQUEADO"} · ${x.match_score ?? "--"}/100</span>
+              </div>
+            </div>
+            <div style="font-size:14px;font-weight:600;color:var(--text);line-height:1.35;">${x.title || ""}</div>
+            ${x.what_is_shown ? `<div style="font-size:12px;color:var(--blue);line-height:1.4;">👁️ O que a IA viu na tela: ${x.what_is_shown}</div>` : ""}
+            <div style="font-size:12.5px;color:var(--text-2);line-height:1.45;">${x.reason || ""}</div>
+          </div>
+        `;
+      }).join("") : `<div class="empty-state">Inspetor Visual IA (Gemini Vision) ativo! Toda inspeção de frames antes do upload aparece aqui ao vivo.</div>`;
+
       el.innerHTML = `
         <div class="judge-top">
           <div>
@@ -2469,6 +2541,22 @@
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">
           ${listHtml}
+        </div>
+
+        <div style="margin-top:26px;padding-top:22px;border-top:1px solid var(--border);">
+          <div class="judge-top" style="border-bottom:none;padding-bottom:6px;margin-bottom:12px;">
+            <div>
+              <div class="panel-title">👁️ Inspetor Visual IA · Auditoria dos Frames (Gemini Vision)</div>
+              <div class="panel-meta">Olha 6 fotos reais de cada vídeo pronto antes de postar e bloqueia qualquer erro visual · ${vqc.updated_at || "Ativo na nuvem"}</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <div class="time-tag num" style="color:#4ade80;">✓ ${vStats.approved || 0} liberados</div>
+              <div class="time-tag num" style="color:#f87171;">🚫 ${vStats.blocked || 0} bloqueados</div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">
+            ${vListHtml}
+          </div>
         </div>
       `;
     }
