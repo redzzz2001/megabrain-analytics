@@ -313,6 +313,7 @@
             data: DATA.channels.map(c => c.total_views),
             backgroundColor: DATA.channels.map(c => c.color),
             borderRadius: 8,
+          minBarLength: 8,
           }]
         },
         options: {
@@ -471,7 +472,7 @@
 
     const LIVE_API_URL = "https://api.github.com/repos/redzzz2001/megabrain-analytics/contents/dashboard_data.json?ref=data";
     const LIVE_RAW_URL = "https://raw.githubusercontent.com/redzzz2001/megabrain-analytics/data/dashboard_data.json";
-    let nextRefreshAt = Date.now() + 150000;
+    let nextRefreshAt = Date.now() + 30000;
     let isFetching = false;
 
     async function loadDashboardData() {
@@ -494,7 +495,7 @@
         const d = await res.json();
         DATA = d;
         document.getElementById("updatedAt").textContent = `Última coleta ao vivo: ${d.updated_at}`;
-        const intervalMs = (d.refresh_interval_sec || 150) * 1000;
+        const intervalMs = (d.refresh_interval_sec || 30) * 1000;
         if (d.updated_at_ts) {
           const target = d.updated_at_ts * 1000 + intervalMs;
           nextRefreshAt = target > Date.now() + 5000 ? target : Date.now() + intervalMs;
