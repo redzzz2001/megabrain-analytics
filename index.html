@@ -2,566 +2,1325 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mega Brain Analytics — Central de Canais</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Mega Brain · Analytics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
     :root {
-      --bg: #070b14;
-      --panel: #101726;
-      --panel-2: #151e32;
-      --border: rgba(255,255,255,.08);
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #fbbf24;
-      --cyan: #22d3ee;
-      --green: #4ade80;
-      --red: #f87171;
-      --purple: #a855f7;
+      --bg: #09090b;
+      --surface: #111114;
+      --surface-2: #18181b;
+      --surface-hover: #1f1f23;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #fafafa;
+      --text-2: #a1a1aa;
+      --text-3: #71717a;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --blue: #38bdf8;
+      --sidebar-w: 224px;
+      --rail-w: 56px;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-    body { background: radial-gradient(circle at 20% 0%, #172044 0%, var(--bg) 45%); color: var(--text); min-height: 100vh; }
-    .wrap { max-width: 1280px; margin: 0 auto; padding: 28px 20px 64px; }
 
-    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
-    .brand h1 { font-size: clamp(24px, 3vw, 34px); font-weight: 900; letter-spacing: -.5px; }
-    .brand h1 span { color: var(--accent); }
-    .brand p { color: var(--muted); font-size: 14px; margin-top: 4px; }
-    .pill-live { display: inline-flex; align-items: center; gap: 8px; background: rgba(74,222,128,.12); border: 1px solid rgba(74,222,128,.35); color: var(--green); padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
 
-    /* Seletor de Canais */
-    .channel-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 26px; }
-    .ch-btn { display: inline-flex; align-items: center; gap: 9px; background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 10px 16px; border-radius: 12px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all .15s; }
-    .ch-btn:hover { border-color: rgba(255,255,255,.28); transform: translateY(-1px); }
-    .ch-btn.active { background: linear-gradient(135deg, rgba(251,191,36,.22), rgba(34,211,238,.14)); border-color: var(--accent); color: #fff; box-shadow: 0 0 20px rgba(251,191,36,.18); }
-    .ch-btn img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
-    .ch-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-    .ch-tag { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .num { font-variant-numeric: tabular-nums; }
 
-    /* KPIs */
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; margin-bottom: 26px; }
-    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 18px 20px; }
-    .kpi .lbl { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; font-weight: 700; }
-    .kpi .val { font-size: 32px; font-weight: 900; margin-top: 6px; }
-    .kpi .sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    /* ===== APP SHELL ===== */
+    .app {
+      display: flex;
+      min-height: 100vh;
+    }
 
-    /* Grid principal */
-    .two-col { display: grid; grid-template-columns: 1.15fr .85fr; gap: 20px; margin-bottom: 26px; }
-    @media (max-width: 920px) { .two-col { grid-template-columns: 1fr; } }
+    /* ===== LEFT SIDEBAR (Desktop) / LEFT RAIL (Mobile) ===== */
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: var(--sidebar-w);
+      background: #0c0c0f;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 12px;
+      z-index: 40;
+      transition: width 0.18s ease;
+    }
 
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 22px; }
-    .card h2 { font-size: 17px; font-weight: 800; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: #fafafa;
+      color: #09090b;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: -0.04em;
+      flex-shrink: 0;
+    }
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .brand-name {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-3);
+      white-space: nowrap;
+    }
 
-    /* Melhor Video */
-    .best-box { display: flex; gap: 18px; align-items: center; background: linear-gradient(135deg, rgba(251,191,36,.12), rgba(168,85,247,.08)); border: 1px solid rgba(251,191,36,.35); border-radius: 16px; padding: 16px; }
-    @media (max-width: 600px) { .best-box { flex-direction: column; align-items: flex-start; } }
-    .best-thumb { width: 140px; height: 185px; border-radius: 12px; object-fit: cover; flex-shrink: 0; background: #000; }
-    .best-info h3 { font-size: 18px; font-weight: 800; margin-bottom: 8px; line-height: 1.3; }
-    .best-meta { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 14px; }
-    .chip { background: rgba(255,255,255,.08); padding: 5px 10px; border-radius: 8px; font-size: 13px; font-weight: 700; }
-    .btn-watch { display: inline-block; background: var(--accent); color: #070b14; text-decoration: none; font-weight: 800; font-size: 13px; padding: 9px 16px; border-radius: 10px; }
+    .nav {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1;
+    }
 
-    /* Juiz */
-    .judge-card { border-color: rgba(168,85,247,.4); background: linear-gradient(180deg, #17122b, var(--panel)); }
-    .judge-score { display: inline-flex; align-items: center; gap: 6px; background: rgba(168,85,247,.2); border: 1px solid rgba(168,85,247,.5); color: #e9d5ff; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; margin-left: auto; }
-    .judge-headline { font-size: 16px; font-weight: 800; color: #fff; margin-bottom: 12px; }
-    .judge-dir { background: rgba(34,211,238,.09); border-left: 3px solid var(--cyan); padding: 10px 14px; border-radius: 8px; font-size: 14px; color: #e2e8f0; margin-bottom: 14px; }
-    .judge-list { list-style: none; font-size: 13.5px; color: #cbd5e1; margin-bottom: 12px; }
-    .judge-list li { padding: 4px 0; }
-    .judge-list.good li::before { content: "✓ "; color: var(--green); font-weight: 900; }
-    .judge-list.bad li::before { content: "⚠ "; color: var(--accent); }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-2);
+      padding: 9px 10px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+      text-align: left;
+      position: relative;
+    }
+    .nav-item svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      stroke-width: 1.85;
+    }
+    .nav-item:hover {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .nav-item.active {
+      background: var(--surface-2);
+      border-color: var(--border-strong);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .nav-label {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .nav-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-2);
+      font-variant-numeric: tabular-nums;
+    }
+    .nav-item.active .nav-badge {
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--text);
+    }
 
-    /* Tabela de Videos */
-    .table-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-    select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; }
-    .tbl-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
-    tr:hover td { background: rgba(255,255,255,.025); }
-    .vid-cell { display: flex; align-items: center; gap: 12px; min-width: 260px; }
-    .vid-cell img { width: 54px; height: 40px; border-radius: 6px; object-fit: cover; background: #000; flex-shrink: 0; }
-    .vid-cell a { color: #fff; text-decoration: none; font-weight: 700; }
-    .vid-cell a:hover { color: var(--cyan); }
-    .status-pill { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; text-transform: uppercase; }
-    .st-public { background: rgba(74,222,128,.15); color: var(--green); }
-    .st-private { background: rgba(251,191,36,.15); color: var(--accent); }
-    .empty { text-align: center; padding: 36px; color: var(--muted); }
+    .sidebar-foot {
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .live-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-2);
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      flex-shrink: 0;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
+    }
+    .btn-refresh {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.12s;
+    }
+    .btn-refresh:hover { color: var(--text); border-color: var(--border-strong); }
 
-    /* Grade de Horarios + Proximos Videos */
-    .sched-grid { display: grid; grid-template-columns: .85fr 1.15fr; gap: 20px; margin-bottom: 26px; }
-    @media (max-width: 920px) { .sched-grid { grid-template-columns: 1fr; } }
-    .sched-list { display: flex; flex-direction: column; gap: 10px; }
-    .sched-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; cursor: pointer; transition: border-color .15s; }
-    .sched-row:hover { border-color: rgba(251,191,36,.45); }
-    .sched-left { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; }
-    .sched-left img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
-    .sched-time { background: rgba(34,211,238,.14); color: var(--cyan); border: 1px solid rgba(34,211,238,.35); padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 13px; white-space: nowrap; }
-    .up-row { display: flex; align-items: center; gap: 12px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
-    .up-row img { width: 62px; height: 46px; border-radius: 8px; object-fit: cover; background: #000; flex-shrink: 0; }
-    .up-info { flex: 1; min-width: 0; }
-    .up-info a { color: #fff; text-decoration: none; font-weight: 700; font-size: 14px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .up-info a:hover { color: var(--cyan); }
-    .up-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
-    .up-when { text-align: right; flex-shrink: 0; }
-    .up-date { font-size: 13px; font-weight: 800; color: var(--accent); }
-    .up-cd { font-size: 11px; color: var(--green); font-weight: 700; margin-top: 2px; }
-    .daily-card { margin-bottom: 18px; border-color: rgba(34, 211, 238, 0.35); background: linear-gradient(135deg, rgba(17, 24, 39, 0.96), rgba(15, 32, 54, 0.92)); }
-    .daily-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
-    .daily-headline { font-size: 16px; font-weight: 800; color: #f8fafc; margin-bottom: 12px; }
-    .daily-deltas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-    .delta-pill { background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.35); color: #86efac; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 800; }
-    .delta-pill.cyan { background: rgba(34, 211, 238, 0.14); border-color: rgba(34, 211, 238, 0.35); color: #67e8f9; }
-    .daily-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 7px; }
-    .daily-list li { font-size: 13px; color: #cbd5e1; padding-left: 18px; position: relative; }
-    .daily-list li::before { content: "▸"; position: absolute; left: 0; color: var(--cyan); font-weight: 900; }
+    /* ===== MAIN CONTENT ===== */
+    .main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      min-width: 0;
+      padding: 24px 28px 56px;
+      max-width: 1320px;
+    }
 
-    /* ===== MOBILE APP EXPERIENCE (<= 640px) ===== */
-    @media (max-width: 640px) {
-      html, body { overflow-x: hidden; }
-      .wrap { padding: 16px 12px 48px; }
-      header { gap: 10px; margin-bottom: 16px; }
-      .brand h1 { font-size: 22px; line-height: 1.15; }
-      .brand p { font-size: 12px; }
-      .pill-live { width: 100%; justify-content: center; font-size: 12px; padding: 7px 12px; }
+    .topbar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .page-title {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      color: var(--text);
+    }
+    .page-sub {
+      font-size: 12.5px;
+      color: var(--text-3);
+      margin-top: 3px;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-2);
+      font-weight: 500;
+    }
 
-      /* Carrossel horizontal suave de canais */
-      .channel-bar {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: none;
-        padding-bottom: 6px;
-        margin: 0 -12px 16px;
-        padding-left: 12px;
-        padding-right: 12px;
-        gap: 8px;
+    /* ===== CHANNEL FILTER PILLS ===== */
+    .ch-filter {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 4px;
+      margin-bottom: 22px;
+    }
+    .ch-filter::-webkit-scrollbar { display: none; }
+    .ch-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.12s;
+    }
+    .ch-pill:hover { color: var(--text); border-color: var(--border-strong); }
+    .ch-pill.active {
+      background: #fafafa;
+      color: #09090b;
+      border-color: #fafafa;
+      font-weight: 600;
+    }
+    .ch-pill img { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }
+    .ch-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    /* ===== SECTIONS ===== */
+    .section { display: none; }
+    .section.active { display: block; animation: fadeIn 0.16s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ===== KPI GRID ===== */
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .kpi-lbl {
+      font-size: 12px;
+      color: var(--text-3);
+      font-weight: 500;
+    }
+    .kpi-val {
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      margin-top: 6px;
+      color: var(--text);
+    }
+    .kpi-sub {
+      font-size: 11.5px;
+      color: var(--text-3);
+      margin-top: 4px;
+    }
+
+    /* ===== PANELS & GRIDS ===== */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .panel-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+    .panel-meta {
+      font-size: 12px;
+      color: var(--text-3);
+    }
+
+    /* ===== BEST VIDEO ===== */
+    .best-card {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+    .best-thumb {
+      width: 86px;
+      height: 122px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: #000;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .best-body { min-width: 0; flex: 1; }
+    .best-ch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text-2);
+      font-weight: 500;
+      margin-bottom: 6px;
+    }
+    .best-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+    .best-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--text-2);
+      margin-bottom: 12px;
+    }
+    .best-stats strong { color: var(--text); font-weight: 600; }
+    .btn-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 7px;
+      transition: background 0.12s;
+    }
+    .btn-link:hover { background: var(--surface-hover); }
+
+    /* ===== VIDEO LIST / TABLE ===== */
+    select.sort-select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-family: inherit;
+      outline: none;
+    }
+    .video-list {
+      display: flex;
+      flex-direction: column;
+    }
+    .video-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 135px 82px 70px 76px 56px;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 4px;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.1s;
+    }
+    .video-row:last-child { border-bottom: none; }
+    .video-row.head {
+      padding: 0 4px 10px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-3);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .video-main {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+    .video-thumb {
+      width: 56px;
+      height: 38px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: #000;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .video-info { min-width: 0; }
+    .video-link {
+      color: var(--text);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 500;
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .video-link:hover { text-decoration: underline; }
+    .video-date {
+      font-size: 11.5px;
+      color: var(--text-3);
+      margin-top: 2px;
+    }
+    .ch-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .metric-cell {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      text-align: right;
+    }
+    .metric-cell.muted { color: var(--text-2); font-weight: 400; }
+
+    /* ===== SCHEDULED / QUEUE ===== */
+    .sched-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .sched-row:last-child { border-bottom: none; }
+    .sched-ch {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+    .sched-ch img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
+    .time-tag {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .queue-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .queue-item:last-child { border-bottom: none; }
+    .queue-thumb {
+      width: 64px;
+      height: 44px;
+      border-radius: 7px;
+      object-fit: cover;
+      background: #000;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .queue-body { flex: 1; min-width: 0; }
+    .queue-title {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text);
+      text-decoration: none;
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .queue-meta { font-size: 12px; color: var(--text-3); margin-top: 3px; }
+    .queue-when { text-align: right; flex-shrink: 0; }
+    .queue-date { font-size: 12.5px; font-weight: 600; color: var(--amber); }
+    .queue-cd { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
+
+    /* ===== JUDGE ===== */
+    .judge-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .score-pill {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      padding: 8px 14px;
+      border-radius: 10px;
+    }
+    .score-num { font-size: 24px; font-weight: 700; letter-spacing: -0.03em; }
+    .score-den { font-size: 12px; color: var(--text-3); }
+    .judge-headline {
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.5;
+      color: var(--text);
+      margin-bottom: 18px;
+    }
+    .judge-cols {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .judge-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .judge-box h4 {
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-3);
+      margin-bottom: 10px;
+    }
+    .judge-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .judge-list li {
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--text-2);
+      padding-left: 14px;
+      position: relative;
+    }
+    .judge-list.good li::before { content: ""; position: absolute; left: 0; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+    .judge-list.warn li::before { content: ""; position: absolute; left: 0; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+    .judge-list.plan li::before { content: ""; position: absolute; left: 0; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
+
+    /* ===== CHANNELS GRID ===== */
+    .channels-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .ch-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      cursor: pointer;
+      transition: border-color 0.14s, background 0.14s;
+    }
+    .ch-card:hover { border-color: var(--border-strong); background: #141418; }
+    .ch-card-head { display: flex; align-items: center; gap: 11px; }
+    .ch-card-head img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); }
+    .ch-card-name { font-size: 14px; font-weight: 600; color: var(--text); }
+    .ch-card-meta { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+    .ch-card-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .ch-stat-lbl { font-size: 11px; color: var(--text-3); }
+    .ch-stat-val { font-size: 15px; font-weight: 600; color: var(--text); margin-top: 2px; }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-3);
+      font-size: 13px;
+    }
+
+    /* ===== TABLET ===== */
+    @media (max-width: 1024px) {
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-2 { grid-template-columns: 1fr; }
+      .judge-cols { grid-template-columns: 1fr; }
+      .channels-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    /* ===== MOBILE: SLIM LEFT ICON RAIL + CLEAN SINGLE-TAB SCREENS ===== */
+    @media (max-width: 768px) {
+      .sidebar {
+        width: var(--rail-w);
+        padding: 12px 7px;
+        align-items: center;
       }
-      .channel-bar::-webkit-scrollbar { display: none; }
-      .ch-btn { flex-shrink: 0; padding: 8px 12px; font-size: 13px; border-radius: 10px; gap: 7px; }
-      .ch-btn img { width: 20px; height: 20px; }
+      .sidebar.expanded {
+        width: 210px;
+        align-items: stretch;
+        box-shadow: 12px 0 36px rgba(0, 0, 0, 0.72);
+      }
+      .brand {
+        padding: 2px 0 14px;
+        justify-content: center;
+        cursor: pointer;
+      }
+      .sidebar.expanded .brand { justify-content: flex-start; padding-left: 6px; }
+      .brand-text, .nav-label, .live-text, .refresh-text { display: none; }
+      .sidebar.expanded .brand-text,
+      .sidebar.expanded .nav-label,
+      .sidebar.expanded .live-text,
+      .sidebar.expanded .refresh-text { display: block; }
 
-      /* Grid 2x3 compacto para KPIs */
-      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
-      .kpi { padding: 13px 12px; border-radius: 13px; }
-      .kpi .lbl { font-size: 10.5px; }
-      .kpi .val { font-size: 22px; margin-top: 4px; }
-      .kpi .sub { font-size: 11px; }
+      .nav-item {
+        justify-content: center;
+        padding: 10px 0;
+        width: 40px;
+        height: 40px;
+      }
+      .sidebar.expanded .nav-item {
+        width: 100%;
+        height: auto;
+        justify-content: flex-start;
+        padding: 9px 10px;
+      }
+      .nav-badge {
+        position: absolute;
+        top: 3px;
+        right: 2px;
+        font-size: 9px;
+        padding: 0 4px;
+        min-width: 15px;
+        text-align: center;
+      }
+      .sidebar.expanded .nav-badge { position: static; font-size: 11px; padding: 1px 6px; }
 
-      .card { padding: 15px 13px; border-radius: 15px; }
-      .card h2 { font-size: 15px; margin-bottom: 12px; }
-      .two-col, .sched-grid { gap: 14px; margin-bottom: 16px; }
+      .live-box { justify-content: center; padding: 9px 0; width: 40px; }
+      .sidebar.expanded .live-box { width: 100%; justify-content: flex-start; padding: 8px 10px; }
+      .btn-refresh { width: 40px; height: 36px; padding: 0; }
+      .sidebar.expanded .btn-refresh { width: 100%; padding: 7px 10px; }
 
-      /* Resumo do dia compacto */
-      .daily-headline { font-size: 14.5px; line-height: 1.35; }
-      .delta-pill { font-size: 11px; padding: 4px 9px; }
-      .daily-list li { font-size: 12.5px; line-height: 1.4; }
+      .main {
+        margin-left: var(--rail-w);
+        padding: 16px 14px 44px;
+      }
+      .topbar { margin-bottom: 14px; gap: 8px; }
+      .page-title { font-size: 18px; }
+      .page-sub { font-size: 11.5px; }
+      .status-chip { font-size: 11px; padding: 5px 9px; }
 
-      /* Melhor Video lado a lado compacto */
-      .best-box { flex-direction: row; align-items: center; gap: 12px; padding: 12px; }
-      .best-thumb { width: 78px; height: 110px; border-radius: 10px; }
-      .best-info h3 { font-size: 14.5px; margin-bottom: 6px; }
-      .best-meta { gap: 6px; margin: 6px 0 10px; }
-      .chip { font-size: 11.5px; padding: 4px 8px; }
-      .btn-watch { font-size: 12px; padding: 7px 12px; }
+      .kpis { gap: 9px; margin-bottom: 14px; }
+      .kpi { padding: 13px 13px; }
+      .kpi-val { font-size: 22px; }
+      .panel { padding: 14px; }
 
-      /* Horarios & Proximos videos */
-      .sched-row { padding: 9px 11px; }
-      .sched-left { font-size: 13px; gap: 8px; }
-      .sched-time { font-size: 11.5px; padding: 3px 8px; }
-      .up-row { flex-wrap: wrap; gap: 10px; padding: 10px; }
-      .up-row img { width: 52px; height: 40px; }
-      .up-info a { font-size: 13px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-      .up-when { width: 100%; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 6px; text-align: left; }
+      .channels-grid { grid-template-columns: 1fr; }
 
-      /* Tabela de Videos -> Cards Mobile sem scroll lateral feio */
-      .table-head { gap: 8px; }
-      .table-head select { width: 100%; font-size: 12.5px; }
-      .tbl-wrap { overflow-x: visible; }
-      table, thead, tbody, tr, td { display: block; width: 100%; }
-      thead { display: none; }
-      tbody tr {
-        background: var(--panel-2);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 11px;
-        margin-bottom: 10px;
-        display: grid;
+      /* Mobile video rows -> clean stacked cards */
+      .video-row.head { display: none; }
+      .video-row {
         grid-template-columns: repeat(3, 1fr);
         gap: 8px 6px;
+        padding: 12px 0;
       }
-      tbody td { padding: 0; border: none; font-size: 12px; }
-      tbody td:nth-child(1) { grid-column: 1 / -1; }
-      tbody td:nth-child(2) { grid-column: 1 / 3; color: var(--muted); font-size: 11.5px; font-weight: 700; }
-      tbody td:nth-child(3) { grid-column: 3 / 4; text-align: right; }
-      tbody td:nth-child(4)::before { content: "Views "; color: var(--muted); font-size: 10.5px; display: block; }
-      tbody td:nth-child(5)::before { content: "Likes "; color: var(--muted); font-size: 10.5px; display: block; }
-      tbody td:nth-child(6) { display: none; }
-      tbody td:nth-child(7)::before { content: "Engaj. "; color: var(--muted); font-size: 10.5px; display: block; }
-      tbody td:nth-child(8) { display: none; }
-      .vid-cell { min-width: 0; gap: 10px; }
-      .vid-cell img { width: 52px; height: 38px; }
-      .vid-cell a { font-size: 13px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .video-main { grid-column: 1 / -1; }
+      .video-link { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+      .ch-cell { grid-column: 1 / -1; font-size: 11.5px; }
+      .metric-cell { text-align: left; font-size: 12.5px; }
+      .metric-cell::before {
+        display: block;
+        font-size: 10px;
+        color: var(--text-3);
+        font-weight: 500;
+        text-transform: uppercase;
+      }
+      .metric-cell.m-views::before { content: "Views"; }
+      .metric-cell.m-likes::before { content: "Likes"; }
+      .metric-cell.m-eng::before { content: "Engaj."; }
+      .metric-cell.m-dur { display: none; }
+
+      .queue-item { flex-wrap: wrap; }
+      .queue-when { width: 100%; display: flex; justify-content: space-between; padding-top: 6px; border-top: 1px solid var(--border); text-align: left; }
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <div class="brand">
-        <h1>⚖️ Mega Brain <span>Juiz & Analytics</span></h1>
-        <p id="updatedAt">Carregando veredito semanal de todos os canais...</p>
-      </div>
-      <div class="pill-live"><span class="dot"></span> <span id="refreshCountdown">Atualiza em 02:30</span> • Resumo 1x/dia (21h)</div>
-    </header>
-
-    <div class="channel-bar" id="channelBar"></div>
-
-    <section class="kpis" id="kpiGrid"></section>
-
-    <section class="card daily-card" id="dailySummaryCard" style="display:none;">
-      <div class="daily-head">
-        <h2 style="margin:0;">📰 Resumo do Dia <span id="dailyDate" style="color:var(--cyan);font-size:13px;font-weight:700;"></span></h2>
-        <span style="font-size:11px;color:var(--muted);" id="dailySource">Playwright (0 cota API)</span>
-      </div>
-      <div class="daily-headline" id="dailyHeadline"></div>
-      <div class="daily-deltas" id="dailyDeltas"></div>
-      <ul class="daily-list" id="dailyHighlights"></ul>
-    </section>
-
-    <section class="sched-grid">
-      <div class="card">
-        <h2>🕒 Grade de Horários (Em Ordem)</h2>
-        <div class="sched-list" id="scheduleList"></div>
-      </div>
-      <div class="card">
-        <h2>⏳ Próximos Vídeos a Sair (Em Ordem)</h2>
-        <div class="sched-list" id="upcomingList"></div>
-      </div>
-    </section>
-
-    <section class="two-col">
-      <div class="card">
-        <h2 id="bestTitle">🏆 Melhor Vídeo (Geral)</h2>
-        <div id="bestContainer"></div>
-        <div style="margin-top:22px;">
-          <h2>📊 Comparativo de Views por Canal</h2>
-          <canvas id="channelsChart" height="145"></canvas>
+  <div class="app">
+    <!-- LEFT SIDEBAR / MOBILE ICON RAIL -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand" id="brandToggle" title="Expandir / recolher menu">
+        <div class="brand-mark">MB</div>
+        <div class="brand-text">
+          <div class="brand-name">Mega Brain</div>
+          <div class="brand-sub">Analytics</div>
         </div>
       </div>
 
-      <div class="card judge-card">
-        <h2>⚖️ Veredito do Juiz (Agente Analista) <span class="judge-score" id="judgeScore">Nota --</span></h2>
-        <div id="judgeContainer"></div>
-      </div>
-    </section>
+      <nav class="nav">
+        <button class="nav-item active" data-tab="overview" title="Visão Geral">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span class="nav-label">Visão Geral</span>
+        </button>
 
-    <section class="card">
-      <div class="table-head">
-        <h2 style="margin:0;">🎬 Todos os Vídeos (<span id="vidCount">0</span>)</h2>
-        <select id="sortSelect">
-          <option value="views">Ordenar: Mais Views</option>
-          <option value="likes">Ordenar: Mais Likes</option>
-          <option value="engagement_pct">Ordenar: Maior Engajamento (%)</option>
-          <option value="published_at">Ordenar: Mais Recentes</option>
-        </select>
+        <button class="nav-item" data-tab="published" title="Publicados">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span class="nav-label">Publicados</span>
+          <span class="nav-badge" id="badgePublished">0</span>
+        </button>
+
+        <button class="nav-item" data-tab="scheduled" title="Programados">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+          <span class="nav-label">Programados</span>
+          <span class="nav-badge" id="badgeScheduled">0</span>
+        </button>
+
+        <button class="nav-item" data-tab="judge" title="Juiz IA">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-2 7h4l-2-7z"/><path d="M19 7l-2 7h4l-2-7z"/></svg>
+          <span class="nav-label">Juiz IA</span>
+        </button>
+
+        <button class="nav-item" data-tab="channels" title="Canais">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="7" width="20" height="14" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
+          <span class="nav-label">Canais</span>
+          <span class="nav-badge" id="badgeChannels">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="live-box" title="Atualização automática a cada 30s">
+          <span class="live-dot"></span>
+          <span class="live-text num" id="sideCountdown">Ao vivo · 00:30</span>
+        </div>
+        <button class="btn-refresh" id="btnManualRefresh" title="Atualizar agora">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span class="refresh-text">Atualizar</span>
+        </button>
       </div>
-      <div class="tbl-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Vídeo</th>
-              <th>Canal</th>
-              <th>Status</th>
-              <th>Views</th>
-              <th>Likes</th>
-              <th>Comentários</th>
-              <th>Engaj.</th>
-              <th>Duração</th>
-            </tr>
-          </thead>
-          <tbody id="videosBody"></tbody>
-        </table>
+    </aside>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="main" id="mainArea">
+      <div class="topbar">
+        <div>
+          <h1 class="page-title" id="sectionTitle">Visão Geral</h1>
+          <div class="page-sub" id="updatedAt">Carregando dados ao vivo...</div>
+        </div>
+        <div class="topbar-right">
+          <div class="status-chip num">
+            <span class="live-dot"></span>
+            <span id="topCountdown">00:30</span>
+          </div>
+        </div>
       </div>
-    </section>
+
+      <!-- CHANNEL FILTER BAR -->
+      <div class="ch-filter" id="channelBar"></div>
+
+      <!-- TAB 1: VISÃO GERAL -->
+      <section class="section active" id="tab-overview">
+        <div class="kpis" id="kpiGrid"></div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-title">Views por Canal</div>
+              <div class="panel-meta" id="chartMeta">Comparativo da rede</div>
+            </div>
+            <div style="height: 240px; position: relative;">
+              <canvas id="viewsChart"></canvas>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-title" id="bestTitle">Melhor Vídeo</div>
+              <div class="panel-meta">Mais visualizações</div>
+            </div>
+            <div id="bestVideoBox"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">Últimos Publicados</div>
+            <button class="btn-link" onclick="switchTab('published')">Ver todos</button>
+          </div>
+          <div class="video-list" id="overviewRecentList"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PUBLICADOS -->
+      <section class="section" id="tab-published">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Vídeos Publicados (<span class="num" id="pubCount">0</span>)</div>
+              <div class="panel-meta">Somente vídeos já no ar no YouTube</div>
+            </div>
+            <select class="sort-select" id="sortSelect">
+              <option value="views">Mais views</option>
+              <option value="recent">Mais recentes</option>
+              <option value="engagement">Maior engajamento</option>
+              <option value="likes">Mais likes</option>
+            </select>
+          </div>
+          <div class="video-list" id="publishedList"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PROGRAMADOS -->
+      <section class="section" id="tab-scheduled">
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">Fila Programada (<span class="num" id="schedCount">0</span>)</div>
+                <div class="panel-meta">Vídeos prontos aguardando horário de publicação</div>
+              </div>
+            </div>
+            <div id="scheduledList"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">Grade Diária</div>
+                <div class="panel-meta">Horário de Brasília (UTC-3)</div>
+              </div>
+            </div>
+            <div id="scheduleGrid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: JUIZ IA -->
+      <section class="section" id="tab-judge">
+        <div class="panel" id="judgePanel"></div>
+      </section>
+
+      <!-- TAB 5: CANAIS -->
+      <section class="section" id="tab-channels">
+        <div class="channels-grid" id="channelsGrid"></div>
+      </section>
+    </main>
   </div>
 
   <script>
-    let DATA = null;
-    let selectedChannel = "ALL";
-    let chartInstance = null;
+    const LIVE_API_URL = "https://api.github.com/repos/redzzz2001/megabrain-analytics/contents/dashboard_data.json?ref=data";
+    const LIVE_RAW_URL = "https://raw.githubusercontent.com/redzzz2001/megabrain-analytics/data/dashboard_data.json";
 
-    const fmtNum = (n) => new Intl.NumberFormat("pt-BR").format(n || 0);
-    const fmtDur = (s) => {
-      s = Number(s || 0);
-      const m = Math.floor(s / 60), r = s % 60;
-      return `${m}:${String(r).padStart(2, "0")}`;
+    const TAB_TITLES = {
+      overview: "Visão Geral",
+      published: "Vídeos Publicados",
+      scheduled: "Programados & Grade",
+      judge: "Veredito do Juiz IA",
+      channels: "Canais da Rede"
     };
+
+    let DATA = null;
+    let activeChannel = "ALL";
+    let activeTab = "overview";
+    let chartInstance = null;
+    let nextRefreshAt = Date.now() + 30000;
+    let isFetching = false;
+
+    const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
+    const fmtDur = (s) => {
+      const sec = Math.max(0, Math.round(Number(s || 0)));
+      return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+    };
+    const fmtDateShort = (iso) => {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (isNaN(d)) return "";
+      return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + " " +
+        d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    };
+    const fmtCountdown = (iso) => {
+      if (!iso) return "Aguardando horário";
+      const diff = new Date(iso).getTime() - Date.now();
+      if (isNaN(diff)) return "";
+      if (diff <= 0) return "Publicando em breve";
+      const mins = Math.floor(diff / 60000);
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      if (h >= 24) return `em ${Math.floor(h / 24)}d ${h % 24}h`;
+      return h > 0 ? `em ${h}h ${m}m` : `em ${m}m`;
+    };
+    const getEng = (v) => {
+      const val = v.engagement_pct ?? v.engagement_rate ?? v.avg_engagement_pct ?? 0;
+      return Number(val || 0).toFixed(2);
+    };
+    const isPublicVideo = (v) => String(v.privacy || "public").toLowerCase() === "public";
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".nav-item").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tab);
+      });
+      document.querySelectorAll(".section").forEach(sec => {
+        sec.classList.toggle("active", sec.id === "tab-" + tab);
+      });
+      document.getElementById("sectionTitle").textContent = TAB_TITLES[tab] || "Analytics";
+      document.getElementById("sidebar").classList.remove("expanded");
+      if (tab === "overview" && DATA) setTimeout(renderChart, 20);
+    }
+
+    document.querySelectorAll(".nav-item").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+    document.getElementById("brandToggle").addEventListener("click", () => {
+      if (window.innerWidth <= 768) {
+        document.getElementById("sidebar").classList.toggle("expanded");
+      }
+    });
+    document.getElementById("mainArea").addEventListener("click", () => {
+      document.getElementById("sidebar").classList.remove("expanded");
+    });
+    document.getElementById("sortSelect").addEventListener("change", () => renderPublished());
+    document.getElementById("btnManualRefresh").addEventListener("click", () => loadDashboardData());
+
+    function getScopedVideos() {
+      const all = DATA?.all_videos || [];
+      return activeChannel === "ALL" ? all : all.filter(v => v.channel_key === activeChannel);
+    }
 
     function renderChannelBar() {
       const bar = document.getElementById("channelBar");
-      bar.innerHTML = "";
-
-      const allBtn = document.createElement("button");
-      allBtn.className = "ch-btn" + (selectedChannel === "ALL" ? " active" : "");
-      allBtn.innerHTML = `🌐 Todos os Canais <span class="ch-tag">(${DATA.totals.channels_connected}/${DATA.totals.channels_total})</span>`;
-      allBtn.onclick = () => { selectedChannel = "ALL"; renderAll(); };
-      bar.appendChild(allBtn);
-
-      DATA.channels.forEach(ch => {
-        const btn = document.createElement("button");
-        btn.className = "ch-btn" + (selectedChannel === ch.key ? " active" : "");
-        const av = ch.avatar ? `<img src="${ch.avatar}" alt="">` : `<span class="ch-dot" style="background:${ch.color}"></span>`;
-        const tag = ch.connected ? `${ch.schedule}` : `pendente`;
-        btn.innerHTML = `${av} ${ch.name} <span class="ch-tag">${tag}</span>`;
-        btn.onclick = () => { selectedChannel = ch.key; renderAll(); };
-        bar.appendChild(btn);
-      });
-    }
-
-    function renderKPIs(scope) {
-      const kpis = [
-        { lbl: "Views Totais", val: fmtNum(scope.views), sub: scope.label },
-        { lbl: "Inscritos", val: fmtNum(scope.subscribers), sub: "Base acumulada" },
-        { lbl: "Likes", val: fmtNum(scope.likes), sub: "Curtidas totais" },
-        { lbl: "Comentários", val: fmtNum(scope.comments), sub: "Sinal de algoritmo" },
-        { lbl: "Vídeos", val: fmtNum(scope.videos), sub: "Publicados + agendados" },
-        { lbl: "Engajamento", val: `${scope.avg_engagement_pct}%`, sub: "(Likes + 2×Com) / Views" },
-      ];
-      document.getElementById("kpiGrid").innerHTML = kpis.map(k => `
-        <div class="kpi">
-          <div class="lbl">${k.lbl}</div>
-          <div class="val">${k.val}</div>
-          <div class="sub">${k.sub}</div>
-        </div>
-      `).join("");
-    }
-
-    function renderBestVideo(best, isAll) {
-      document.getElementById("bestTitle").textContent = isAll ? "🏆 Melhor Vídeo Entre Todos os Canais" : "🏆 Melhor Vídeo Deste Canal";
-      const box = document.getElementById("bestContainer");
-      if (!best) {
-        box.innerHTML = `<div class="empty">Nenhum vídeo publicado neste canal ainda.</div>`;
-        return;
+      const chs = DATA?.channels || [];
+      let html = `<button class="ch-pill ${activeChannel === "ALL" ? "active" : ""}" onclick="selectChannel('ALL')">Todos (${chs.length})</button>`;
+      for (const c of chs) {
+        const icon = c.avatar
+          ? `<img src="${c.avatar}" alt="" />`
+          : `<span class="ch-dot" style="background:${c.color || '#38bdf8'}"></span>`;
+        html += `<button class="ch-pill ${activeChannel === c.key ? "active" : ""}" onclick="selectChannel('${c.key}')">${icon}<span>${c.name}</span></button>`;
       }
-      box.innerHTML = `
-        <div class="best-box">
-          <img class="best-thumb" src="${best.thumbnail || ''}" alt="">
-          <div class="best-info">
-            <div style="font-size:12px;color:${best.channel_color || '#fbbf24'};font-weight:800;margin-bottom:4px;">${best.channel_name}</div>
-            <h3>${best.title}</h3>
-            <div class="best-meta">
-              <span class="chip">👁️ ${fmtNum(best.views)} views</span>
-              <span class="chip">👍 ${fmtNum(best.likes)} likes</span>
-              <span class="chip">💬 ${fmtNum(best.comments)}</span>
-              <span class="chip">🔥 ${best.engagement_pct}% engaj.</span>
-              <span class="chip">⏱️ ${fmtDur(best.duration_sec)}</span>
-            </div>
-            <a class="btn-watch" href="${best.url}" target="_blank">Abrir no YouTube ↗</a>
-          </div>
-        </div>
-      `;
+      bar.innerHTML = html;
     }
 
-    function renderJudge(channelName = null) {
-      const j = DATA.judge || {};
-      document.getElementById("judgeScore").textContent = `Nota ${j.score_network ?? "--"}/100`;
-      const good = (j.winning_patterns || []).map(x => `<li>${x}</li>`).join("");
-      const bad = (j.avoid_patterns || []).map(x => `<li>${x}</li>`).join("");
-      const acts = (j.action_items || []).map(x => `<li>${x}</li>`).join("");
-      const perCh = j.per_channel || {};
-      const specificNote = channelName && perCh[channelName]
-        ? `<div class="judge-dir" style="border-left-color:var(--accent);background:rgba(251,191,36,.1);"><strong>Veredito específico — ${channelName}:</strong><br>${perCh[channelName]}</div>`
-        : "";
-      document.getElementById("judgeContainer").innerHTML = `
-        <div class="judge-headline">${j.verdict_headline || "Aguardando análise semanal."}</div>
-        <div style="font-size:13px;color:var(--muted);margin-bottom:12px;">
-          Canal campeão da semana: <strong style="color:var(--accent)">${j.champion_channel || "-"}</strong> • Atualizado: ${j.updated_at || "-"}
+    function selectChannel(key) {
+      activeChannel = key;
+      renderAll();
+    }
+
+    function renderKPIs() {
+      const chs = DATA?.channels || [];
+      const scoped = getScopedVideos();
+      const pubVideos = scoped.filter(isPublicVideo);
+      let views = 0, subs = 0, likes = 0, eng = 0;
+
+      if (activeChannel === "ALL") {
+        views = DATA.totals?.views || 0;
+        subs = DATA.totals?.subscribers || 0;
+        likes = DATA.totals?.likes || 0;
+        eng = DATA.totals?.avg_engagement_pct ?? DATA.totals?.engagement_rate ?? 0;
+      } else {
+        const c = chs.find(x => x.key === activeChannel) || {};
+        views = c.total_views || 0;
+        subs = c.subscribers || 0;
+        likes = c.total_likes || 0;
+        eng = c.avg_engagement_pct ?? c.engagement_pct ?? c.engagement_rate ?? 0;
+      }
+
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi">
+          <div class="kpi-lbl">Visualizações</div>
+          <div class="kpi-val num">${fmt(views)}</div>
+          <div class="kpi-sub">${pubVideos.length} vídeos publicados</div>
         </div>
-        ${specificNote}
-        <div class="judge-dir"><strong>O que os robôs vão aplicar na próxima semana:</strong><br>${j.next_week_directives || "-"}</div>
-        <div style="font-size:12px;font-weight:800;color:var(--green);margin-bottom:4px;">O QUE ESTÁ FUNCIONANDO</div>
-        <ul class="judge-list good">${good}</ul>
-        <div style="font-size:12px;font-weight:800;color:var(--accent);margin-bottom:4px;">O QUE MUDAR / EVITAR</div>
-        <ul class="judge-list bad">${bad}</ul>
-        ${acts ? `<div style="font-size:12px;font-weight:800;color:var(--cyan);margin-bottom:4px;">PLANO DE MELHORIA DA SEMANA</div><ul class="judge-list good">${acts}</ul>` : ""}
+        <div class="kpi">
+          <div class="kpi-lbl">Inscritos</div>
+          <div class="kpi-val num">${fmt(subs)}</div>
+          <div class="kpi-sub">${activeChannel === "ALL" ? chs.length + " canais ativos" : "Base do canal"}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Curtidas</div>
+          <div class="kpi-val num">${fmt(likes)}</div>
+          <div class="kpi-sub">Total acumulado</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Engajamento</div>
+          <div class="kpi-val num">${Number(eng || 0).toFixed(2)}%</div>
+          <div class="kpi-sub">(Likes + 2×Com.) / Views</div>
+        </div>
       `;
     }
 
     function renderChart() {
-      const ctx = document.getElementById("channelsChart").getContext("2d");
+      const canvas = document.getElementById("viewsChart");
+      if (!canvas || !DATA) return;
+      const chs = DATA.channels || [];
       if (chartInstance) chartInstance.destroy();
-      chartInstance = new Chart(ctx, {
+      chartInstance = new Chart(canvas, {
         type: "bar",
         data: {
-          labels: DATA.channels.map(c => c.name),
+          labels: chs.map(c => c.name),
           datasets: [{
-            label: "Views Totais",
-            data: DATA.channels.map(c => c.total_views),
-            backgroundColor: DATA.channels.map(c => c.color),
-            borderRadius: 8,
-          minBarLength: 8,
+            data: chs.map(c => c.total_views || 0),
+            backgroundColor: chs.map(c => c.color || "#38bdf8"),
+            borderRadius: 6,
+            minBarLength: 6,
+            maxBarThickness: 44
           }]
         },
         options: {
-          plugins: { legend: { display: false } },
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "#18181b",
+              borderColor: "rgba(255,255,255,0.12)",
+              borderWidth: 1,
+              titleColor: "#fafafa",
+              bodyColor: "#a1a1aa",
+              padding: 10
+            }
+          },
           scales: {
-            x: { ticks: { color: "#cbd5e1", font: { weight: "bold" } }, grid: { display: false } },
-            y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(255,255,255,.06)" }, beginAtZero: true }
+            x: {
+              grid: { display: false },
+              border: { display: false },
+              ticks: { color: "#a1a1aa", font: { size: 11, family: "Inter" } }
+            },
+            y: {
+              grid: { color: "rgba(255,255,255,0.05)" },
+              border: { display: false },
+              ticks: { color: "#71717a", font: { size: 11, family: "Inter" } }
+            }
           }
         }
       });
     }
 
-    function renderVideosTable(videos) {
-      const sortBy = document.getElementById("sortSelect").value;
-      const sorted = [...videos].sort((a, b) => {
-        if (sortBy === "published_at") return String(b.published_at).localeCompare(String(a.published_at));
-        return (b[sortBy] || 0) - (a[sortBy] || 0);
-      });
-      document.getElementById("vidCount").textContent = sorted.length;
-      const tbody = document.getElementById("videosBody");
-      if (!sorted.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="empty">Nenhum vídeo encontrado neste filtro ainda.</td></tr>`;
+    function renderBestVideo() {
+      const pub = getScopedVideos().filter(isPublicVideo).sort((a, b) => (b.views || 0) - (a.views || 0));
+      const best = pub[0];
+      const box = document.getElementById("bestVideoBox");
+      if (!best) {
+        box.innerHTML = `<div class="empty-state">Nenhum vídeo publicado ainda.</div>`;
         return;
       }
-      tbody.innerHTML = sorted.map(v => {
-        const isPub = v.privacy === "public";
-        const stLabel = isPub ? "Público" : (v.publish_at ? "Programado" : "Privado");
-        return `
-          <tr>
-            <td>
-              <div class="vid-cell">
-                <img src="${v.thumbnail || ''}" alt="">
-                <a href="${v.url}" target="_blank">${v.title}</a>
+      box.innerHTML = `
+        <div class="best-card">
+          <img class="best-thumb" src="${best.thumbnail}" alt="" />
+          <div class="best-body">
+            <div class="best-ch">
+              <span class="ch-dot" style="background:${best.channel_color || '#38bdf8'}"></span>
+              <span>${best.channel_name}</span>
+            </div>
+            <div class="best-title">${best.title}</div>
+            <div class="best-stats num">
+              <span><strong>${fmt(best.views)}</strong> views</span>
+              <span><strong>${fmt(best.likes)}</strong> likes</span>
+              <span><strong>${getEng(best)}%</strong> engaj.</span>
+            </div>
+            <a class="btn-link" href="${best.url}" target="_blank" rel="noopener">Abrir no YouTube ↗</a>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildVideoRows(videos) {
+      if (!videos.length) {
+        return `<div class="empty-state">Nenhum vídeo encontrado neste filtro.</div>`;
+      }
+      let html = `
+        <div class="video-row head">
+          <div>Vídeo</div>
+          <div>Canal</div>
+          <div style="text-align:right">Views</div>
+          <div style="text-align:right">Likes</div>
+          <div style="text-align:right">Engaj.</div>
+          <div style="text-align:right">Dur.</div>
+        </div>
+      `;
+      for (const v of videos) {
+        html += `
+          <div class="video-row">
+            <div class="video-main">
+              <img class="video-thumb" src="${v.thumbnail}" alt="" loading="lazy" />
+              <div class="video-info">
+                <a class="video-link" href="${v.url}" target="_blank" rel="noopener">${v.title}</a>
+                <div class="video-date">${fmtDateShort(v.published_at)}</div>
               </div>
-            </td>
-            <td><span class="ch-dot" style="background:${v.channel_color};margin-right:6px;"></span>${v.channel_name}</td>
-            <td><span class="status-pill ${isPub ? 'st-public' : 'st-private'}">${stLabel}</span></td>
-            <td><strong>${fmtNum(v.views)}</strong></td>
-            <td>${fmtNum(v.likes)}</td>
-            <td>${fmtNum(v.comments)}</td>
-            <td>${v.engagement_pct}%</td>
-            <td>${fmtDur(v.duration_sec)}</td>
-          </tr>
-        `;
-      }).join("");
-    }
-
-    function fmtCountdown(isoUtc) {
-      const diffMs = new Date(isoUtc).getTime() - Date.now();
-      if (diffMs <= 0) return "Saindo agora!";
-      const mins = Math.floor(diffMs / 60000);
-      const d = Math.floor(mins / 1440);
-      const h = Math.floor((mins % 1440) / 60);
-      const m = mins % 60;
-      if (d > 0) return `em ${d}d ${h}h`;
-      if (h > 0) return `em ${h}h ${m}m`;
-      return `em ${m}m`;
-    }
-
-    function fmtBrDateTime(isoUtc) {
-      return new Date(isoUtc).toLocaleString("pt-BR", {
-        timeZone: "America/Sao_Paulo",
-        day: "2-digit",
-        month: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    }
-
-    function renderScheduleAndUpcoming(videos) {
-      // 1. Grade de horários ordenada (10:30 -> 18:00)
-      const sortedCh = [...DATA.channels].sort((a, b) => String(a.schedule || "99:99").localeCompare(String(b.schedule || "99:99")));
-      document.getElementById("scheduleList").innerHTML = sortedCh.map(ch => {
-        const av = ch.avatar ? `<img src="${ch.avatar}" alt="">` : `<span class="ch-dot" style="background:${ch.color}"></span>`;
-        return `
-          <div class="sched-row" onclick="selectedChannel='${ch.key}'; renderAll();">
-            <div class="sched-left">${av}<span>${ch.name}</span></div>
-            <span class="sched-time">Todo dia às ${ch.schedule}</span>
+            </div>
+            <div class="ch-cell">
+              <span class="ch-dot" style="background:${v.channel_color || '#38bdf8'}"></span>
+              <span>${v.channel_name}</span>
+            </div>
+            <div class="metric-cell m-views num">${fmt(v.views)}</div>
+            <div class="metric-cell m-likes muted num">${fmt(v.likes)}</div>
+            <div class="metric-cell m-eng muted num">${getEng(v)}%</div>
+            <div class="metric-cell m-dur muted num">${fmtDur(v.duration_sec)}</div>
           </div>
         `;
-      }).join("");
-
-      // 2. Próximos vídeos programados em ordem cronológica (mais próximo primeiro)
-      const now = Date.now();
-      const upcoming = videos
-        .filter(v => v.publish_at && new Date(v.publish_at).getTime() > now - 60000)
-        .sort((a, b) => new Date(a.publish_at).getTime() - new Date(b.publish_at).getTime());
-
-      const upEl = document.getElementById("upcomingList");
-      if (!upcoming.length) {
-        upEl.innerHTML = `<div class="empty" style="padding:24px;">Nenhum vídeo programado na fila ainda — os próximos entram automaticamente às 08:30/08:45!</div>`;
-        return;
       }
-      upEl.innerHTML = upcoming.map(v => `
-        <div class="up-row">
-          <img src="${v.thumbnail || ''}" alt="">
-          <div class="up-info">
-            <a href="${v.url}" target="_blank">${v.title}</a>
-            <div class="up-sub"><span class="ch-dot" style="background:${v.channel_color};margin-right:6px;"></span>${v.channel_name} • ${fmtDur(v.duration_sec)}</div>
+      return html;
+    }
+
+    function renderPublished() {
+      const pub = getScopedVideos().filter(isPublicVideo);
+      const sort = document.getElementById("sortSelect").value;
+      const sorted = [...pub].sort((a, b) => {
+        if (sort === "recent") return String(b.published_at || "").localeCompare(String(a.published_at || ""));
+        if (sort === "engagement") return Number(getEng(b)) - Number(getEng(a));
+        if (sort === "likes") return (b.likes || 0) - (a.likes || 0);
+        return (b.views || 0) - (a.views || 0);
+      });
+
+      document.getElementById("pubCount").textContent = sorted.length;
+      document.getElementById("publishedList").innerHTML = buildVideoRows(sorted);
+
+      const recentTop = [...pub]
+        .sort((a, b) => String(b.published_at || "").localeCompare(String(a.published_at || "")))
+        .slice(0, 5);
+      document.getElementById("overviewRecentList").innerHTML = buildVideoRows(recentTop);
+    }
+
+    function renderScheduled() {
+      const sched = getScopedVideos()
+        .filter(v => !isPublicVideo(v))
+        .sort((a, b) => String(a.publish_at || a.published_at || "").localeCompare(String(b.publish_at || b.published_at || "")));
+
+      document.getElementById("schedCount").textContent = sched.length;
+      const listEl = document.getElementById("scheduledList");
+      if (!sched.length) {
+        listEl.innerHTML = `<div class="empty-state">Nenhum vídeo programado na fila agora. Novos vídeos são gerados automaticamente às 08:30.</div>`;
+      } else {
+        listEl.innerHTML = sched.map(v => `
+          <div class="queue-item">
+            <img class="queue-thumb" src="${v.thumbnail}" alt="" loading="lazy" />
+            <div class="queue-body">
+              <a class="queue-title" href="${v.url}" target="_blank" rel="noopener">${v.title}</a>
+              <div class="queue-meta">
+                <span class="ch-dot" style="display:inline-block;vertical-align:middle;margin-right:5px;background:${v.channel_color || '#38bdf8'}"></span>
+                ${v.channel_name} · ${fmtDur(v.duration_sec)}
+              </div>
+            </div>
+            <div class="queue-when">
+              <div class="queue-date num">${v.publish_at ? fmtDateShort(v.publish_at) : "Privado"}</div>
+              <div class="queue-cd">${fmtCountdown(v.publish_at)}</div>
+            </div>
           </div>
-          <div class="up-when">
-            <div class="up-date">${fmtBrDateTime(v.publish_at)}</div>
-            <div class="up-cd">${fmtCountdown(v.publish_at)}</div>
+        `).join("");
+      }
+
+      const chs = [...(DATA?.channels || [])].sort((a, b) => String(a.schedule || "99:99").localeCompare(String(b.schedule || "99:99")));
+      document.getElementById("scheduleGrid").innerHTML = chs.map(c => `
+        <div class="sched-row">
+          <div class="sched-ch">
+            ${c.avatar ? `<img src="${c.avatar}" alt="" />` : `<span class="ch-dot" style="background:${c.color || '#38bdf8'}"></span>`}
+            <span>${c.name}</span>
           </div>
+          <div class="time-tag num">${c.schedule || "—"}</div>
         </div>
       `).join("");
     }
 
-    function renderDailySummary() {
-      const card = document.getElementById("dailySummaryCard");
-      const ds = DATA.daily_summary;
-      if (!ds) { card.style.display = "none"; return; }
-      card.style.display = "block";
-      document.getElementById("dailyDate").textContent = ds.date ? `• ${ds.date}` : "";
-      document.getElementById("dailySource").textContent = ds.source || "Playwright (0 cota API)";
-      document.getElementById("dailyHeadline").textContent = ds.headline || "";
-      document.getElementById("dailyDeltas").innerHTML = `
-        <span class="delta-pill">👁️ +${fmtNum(ds.delta_views)} views</span>
-        <span class="delta-pill">👍 +${fmtNum(ds.delta_likes)} likes</span>
-        <span class="delta-pill">👤 +${fmtNum(ds.delta_subscribers)} inscritos</span>
-        <span class="delta-pill cyan">🎬 ${fmtNum(ds.new_videos_count)} vídeo(s) novo(s)</span>
+    function renderJudge() {
+      const j = DATA?.judge || {};
+      const score = j.score_network ?? "--";
+      const wins = (j.winning_patterns || []).map(x => `<li>${x}</li>`).join("") || `<li>Coletando padrões vencedores...</li>`;
+      const avoids = (j.avoid_patterns || []).map(x => `<li>${x}</li>`).join("") || `<li>Sem alertas críticos no momento.</li>`;
+      const actions = (j.action_items || []).map(x => `<li>${x}</li>`).join("") || `<li>${j.next_week_directives || "Mantendo acompanhamento semanal."}</li>`;
+
+      document.getElementById("judgePanel").innerHTML = `
+        <div class="judge-top">
+          <div>
+            <div class="panel-title">Auditoria Semanal da Rede</div>
+            <div class="panel-meta">Modo: ${j.mode || "ativo"} · Atualizado em ${j.updated_at || DATA?.updated_at || "—"}</div>
+          </div>
+          <div class="score-pill">
+            <span class="score-num num">${score}</span>
+            <span class="score-den">/100</span>
+          </div>
+        </div>
+        <div class="judge-headline">${j.verdict_headline || "Aguardando próxima análise do Juiz."}</div>
+        <div class="judge-cols">
+          <div class="judge-box">
+            <h4>O que está funcionando</h4>
+            <ul class="judge-list good">${wins}</ul>
+          </div>
+          <div class="judge-box">
+            <h4>O que ajustar / evitar</h4>
+            <ul class="judge-list warn">${avoids}</ul>
+          </div>
+          <div class="judge-box">
+            <h4>Plano da semana</h4>
+            <ul class="judge-list plan">${actions}</ul>
+          </div>
+        </div>
       `;
-      document.getElementById("dailyHighlights").innerHTML = (ds.highlights || [])
-        .map(h => `<li>${h}</li>`)
-        .join("");
+    }
+
+    function renderChannelsGrid() {
+      const chs = DATA?.channels || [];
+      document.getElementById("channelsGrid").innerHTML = chs.map(c => {
+        const pubCount = (c.videos || []).filter(isPublicVideo).length;
+        const schedCount = (c.videos || []).filter(v => !isPublicVideo(v)).length;
+        return `
+          <div class="ch-card" onclick="selectChannel('${c.key}'); switchTab('overview');">
+            <div class="ch-card-head">
+              ${c.avatar ? `<img src="${c.avatar}" alt="" />` : `<div style="width:38px;height:38px;border-radius:50%;background:${c.color || '#38bdf8'}"></div>`}
+              <div>
+                <div class="ch-card-name">${c.name}</div>
+                <div class="ch-card-meta">Todo dia às ${c.schedule || "—"} · ${schedCount} na fila</div>
+              </div>
+            </div>
+            <div class="ch-card-stats num">
+              <div>
+                <div class="ch-stat-lbl">Views</div>
+                <div class="ch-stat-val">${fmt(c.total_views)}</div>
+              </div>
+              <div>
+                <div class="ch-stat-lbl">Inscritos</div>
+                <div class="ch-stat-val">${fmt(c.subscribers)}</div>
+              </div>
+              <div>
+                <div class="ch-stat-lbl">Publicados</div>
+                <div class="ch-stat-val">${pubCount}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderBadges() {
+      const all = DATA?.all_videos || [];
+      document.getElementById("badgePublished").textContent = all.filter(isPublicVideo).length;
+      document.getElementById("badgeScheduled").textContent = all.filter(v => !isPublicVideo(v)).length;
+      document.getElementById("badgeChannels").textContent = (DATA?.channels || []).length;
     }
 
     function renderAll() {
+      if (!DATA) return;
       renderChannelBar();
-      renderDailySummary();
-      if (selectedChannel === "ALL") {
-        renderKPIs({ ...DATA.totals, label: "Soma de todos os canais" });
-        renderScheduleAndUpcoming(DATA.all_videos);
-        renderBestVideo(DATA.best_video_overall, true);
-        renderVideosTable(DATA.all_videos);
-        renderJudge(null);
-      } else {
-        const ch = DATA.channels.find(c => c.key === selectedChannel);
-        renderKPIs({
-          views: ch.total_views,
-          subscribers: ch.subscribers,
-          likes: ch.total_likes,
-          comments: ch.total_comments,
-          videos: ch.video_count,
-          avg_engagement_pct: ch.avg_engagement_pct,
-          label: `Horário diário: ${ch.schedule}`,
-        });
-        renderScheduleAndUpcoming(ch.videos);
-        renderBestVideo(ch.best_video, false);
-        renderVideosTable(ch.videos);
-        renderJudge(ch.name);
-      }
+      renderBadges();
+      renderKPIs();
+      renderChart();
+      renderBestVideo();
+      renderPublished();
+      renderScheduled();
+      renderJudge();
+      renderChannelsGrid();
     }
-
-    document.getElementById("sortSelect").addEventListener("change", renderAll);
-
-    const LIVE_API_URL = "https://api.github.com/repos/redzzz2001/megabrain-analytics/contents/dashboard_data.json?ref=data";
-    const LIVE_RAW_URL = "https://raw.githubusercontent.com/redzzz2001/megabrain-analytics/data/dashboard_data.json";
-    let nextRefreshAt = Date.now() + 30000;
-    let isFetching = false;
 
     async function loadDashboardData() {
       if (isFetching) return;
@@ -570,8 +1329,8 @@
         let res = await fetch("/api/live?t=" + Date.now(), { cache: "no-store" }).catch(() => ({ ok: false }));
         if (!res.ok) {
           res = await fetch(LIVE_API_URL + "&t=" + Date.now(), {
-          headers: { "Accept": "application/vnd.github.v3.raw" },
-          cache: "no-store"
+            headers: { "Accept": "application/vnd.github.v3.raw" },
+            cache: "no-store"
           });
         }
         if (!res.ok) {
@@ -582,41 +1341,29 @@
         }
         const d = await res.json();
         DATA = d;
-        document.getElementById("updatedAt").textContent = `Última coleta ao vivo: ${d.updated_at}`;
+        document.getElementById("updatedAt").textContent = `Atualizado: ${d.updated_at || d.generated_at || "agora"}`;
         const intervalMs = (d.refresh_interval_sec || 30) * 1000;
-        if (d.updated_at_ts) {
-          const target = d.updated_at_ts * 1000 + intervalMs;
-          nextRefreshAt = target > Date.now() + 5000 ? target : Date.now() + intervalMs;
-        } else {
-          nextRefreshAt = Date.now() + intervalMs;
-        }
-        renderJudge();
-        renderChart();
+        nextRefreshAt = Date.now() + intervalMs;
         renderAll();
       } catch (err) {
-        document.getElementById("updatedAt").textContent = "Erro ao carregar dados: " + err;
-        nextRefreshAt = Date.now() + 30000;
+        document.getElementById("updatedAt").textContent = "Falha temporária ao atualizar — tentando novamente...";
+        nextRefreshAt = Date.now() + 15000;
       } finally {
         isFetching = false;
       }
     }
 
-    function tickCountdown() {
-      const el = document.getElementById("refreshCountdown");
-      if (!el) return;
-      const diffSec = Math.max(0, Math.ceil((nextRefreshAt - Date.now()) / 1000));
-      const m = Math.floor(diffSec / 60);
-      const s = diffSec % 60;
-      if (diffSec === 0) {
-        el.textContent = "Atualizando agora...";
-        loadDashboardData();
-      } else {
-        el.textContent = `Tempo até atualizar: ${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-      }
-    }
+    setInterval(() => {
+      const rem = Math.max(0, Math.ceil((nextRefreshAt - Date.now()) / 1000));
+      const str = `00:${String(rem).padStart(2, "0")}`;
+      const elTop = document.getElementById("topCountdown");
+      const elSide = document.getElementById("sideCountdown");
+      if (elTop) elTop.textContent = str;
+      if (elSide) elSide.textContent = `Ao vivo · ${str}`;
+      if (rem <= 0) loadDashboardData();
+    }, 1000);
 
     loadDashboardData();
-    setInterval(tickCountdown, 1000);
   </script>
 </body>
 </html>
