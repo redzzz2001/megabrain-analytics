@@ -4,7 +4,7 @@ export default async function handler(req, res) {
 
   try {
     const [baseResp, resResp] = await Promise.all([
-      fetch("https://raw.githubusercontent.com/redzzz2001/megabrain-analytics/data/dashboard_data.json?t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0" } }),
+      fetch("https://api.github.com/repos/redzzz2001/megabrain-analytics/contents/dashboard_data.json?ref=data&t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0", "Accept": "application/vnd.github.v3.raw" } }),
       fetch("https://raw.githubusercontent.com/redzzz2001/megabrain-analytics/data/daily_research.json?t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0" } }).catch(() => ({ ok: false }))
     ]);
     if (!baseResp.ok) throw new Error("Base JSON fetch failed: " + baseResp.status);
@@ -91,13 +91,15 @@ export default async function handler(req, res) {
         const apiCalls = [];
         if (allCids.length) {
           apiCalls.push(
-            fetch(`https://www.googleapis.com/youtube/v3/channels?part=statistics&id=${allCids.join(",")}&key=${encodeURIComponent(ytKey)}`)
+            fetch(`https://www.googleapis.com/youtube/v3/channels?part=statistics,snippet&id=${allCids.join(",")}&key=${encodeURIComponent(ytKey)}`)
               .then(r => r.ok ? r.json() : null)
               .then(j => {
                 for (const item of (j?.items || [])) {
                   apiChannelStats[item.id] = {
                     subscribers: parseInt(item.statistics?.subscriberCount || "0", 10),
-                    views: parseInt(item.statistics?.viewCount || "0", 10)
+                    views: parseInt(item.statistics?.viewCount || "0", 10),
+                    avatar: item.snippet?.thumbnails?.default?.url || item.snippet?.thumbnails?.medium?.url || "",
+                    title: item.snippet?.title || ""
                   };
                 }
               })
@@ -146,6 +148,8 @@ export default async function handler(req, res) {
 
       if (usedApiV3 && apiChannelStats[cid]) {
         liveSubs = apiChannelStats[cid].subscribers;
+        if (apiChannelStats[cid].avatar) ch = { ...ch, avatar: apiChannelStats[cid].avatar };
+        if (apiChannelStats[cid].title) ch = { ...ch, name: apiChannelStats[cid].title };
       } else if (!usedApiV3) {
         try {
           const shortsRes = await fetch(`https://www.youtube.com/channel/${cid}/shorts`, { headers });
