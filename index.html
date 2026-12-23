@@ -2453,13 +2453,13 @@
             ${d.feedback ? `<div style="font-size:11.5px;color:#fbbf24;border-top:1px solid var(--border);padding-top:7px;">Correção enviada ao Gemini: ${d.feedback}</div>` : ""}
           </div>
         `;
-      }).join("") : `<div class="empty-state">O Chefe (Groq · GPT-OSS 20B) está em modo rigor máximo (nota 90+)! Assim que os próximos vídeos rodarem, todas as aprovações e recusas aparecem aqui ao vivo.</div>`;
+      }).join("") : `<div class="empty-state">O Chefe (Groq · GPT-OSS 20B) está em modo rigoroso (nota 80+)! Assim que os próximos vídeos rodarem, todas as aprovações e recusas aparecem aqui ao vivo.</div>`;
 
       el.innerHTML = `
         <div class="judge-top">
           <div>
             <div class="panel-title">O Chefe · Auditoria de Ideias (Groq · GPT-OSS 20B)</div>
-            <div class="panel-meta">Rigor máximo: só aprova nota 90+ cruzando IVV, hits/flops, Juiz e Pesquisador · ${b.updated_at || "Aguardando próxima rodada"}</div>
+            <div class="panel-meta">Rigoroso: só aprova nota 80+ cruzando IVV, hits/flops, Juiz e Pesquisador · ${b.updated_at || "Aguardando próxima rodada"}</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <div class="time-tag num" style="color:#4ade80;">✓ ${stats.approved || 0} aprovadas</div>
