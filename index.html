@@ -877,6 +877,7 @@
 
       <!-- TAB 1: VISÃO GERAL -->
       <section class="section active" id="tab-overview">
+        <div class="panel" id="producingOverview" style="display:none;margin-bottom:18px;border-color:rgba(56,189,248,0.32);"></div>
         <div class="kpis" id="kpiGrid"></div>
 
         <div class="grid-2">
@@ -929,6 +930,7 @@
 
       <!-- TAB 3: PROGRAMADOS -->
       <section class="section" id="tab-scheduled">
+        <div class="panel" id="producingScheduled" style="display:none;margin-bottom:18px;border-color:rgba(56,189,248,0.32);"></div>
         <div class="grid-2">
           <div class="panel">
             <div class="panel-head">
@@ -1633,6 +1635,65 @@
       `;
     }
 
+    function renderProducing() {
+      const items = DATA?.producing || [];
+      const elOv = document.getElementById("producingOverview");
+      const elSc = document.getElementById("producingScheduled");
+      if (!elOv || !elSc) return;
+      if (!items.length) {
+        elOv.style.display = "none";
+        elSc.style.display = "none";
+        return;
+      }
+      const chMap = {};
+      for (const c of (DATA?.channels || [])) chMap[c.key] = c;
+
+      const cards = items.map(it => {
+        const ch = chMap[it.channel_key] || {};
+        const name = ch.name || it.channel_name || it.channel_key;
+        const color = ch.color || "#38bdf8";
+        const avatar = ch.avatar
+          ? `<img src="${ch.avatar}" alt="" style="width:24px;height:24px;border-radius:50%;object-fit:cover;border:1px solid var(--border);" />`
+          : `<span class="ch-dot" style="background:${color}"></span>`;
+        const pct = Math.max(2, Math.min(99, Number(it.percent || 10)));
+        return `
+          <div class="judge-box" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                ${avatar}
+                <span style="font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${name}</span>
+              </div>
+              <span class="num" style="font-size:13px;font-weight:700;color:${color};">${pct}%</span>
+            </div>
+            <div style="height:5px;background:rgba(255,255,255,0.08);border-radius:99px;overflow:hidden;">
+              <div style="height:100%;width:${pct}%;background:${color};border-radius:99px;transition:width .6s ease;"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-3);">
+              <span>${it.stage || "Renderizando vídeo"}</span>
+              <span class="num">${it.elapsed_min != null ? it.elapsed_min + " min" : ""}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const html = `
+        <div class="panel-head" style="margin-bottom:12px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="live-dot" style="background:var(--blue);box-shadow:0 0 0 3px rgba(56,189,248,0.22);"></span>
+            <div class="panel-title">Produzindo na Nuvem Agora (<span class="num">${items.length}</span>)</div>
+          </div>
+          <div class="panel-meta">Atualiza automaticamente a cada 30s</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;">
+          ${cards}
+        </div>
+      `;
+      elOv.innerHTML = html;
+      elSc.innerHTML = html;
+      elOv.style.display = "block";
+      elSc.style.display = "block";
+    }
+
     function renderAll() {
       if (!DATA) return;
       const day = getProjectDay();
@@ -1642,6 +1703,7 @@
       if (brandSub) brandSub.textContent = `Dia ${day} · Analytics`;
       renderChannelBar();
       renderBadges();
+      renderProducing();
       renderKPIs();
       renderChart();
       renderBestVideo();
