@@ -1579,7 +1579,12 @@
         checkAndNotifyChanges(d);
         document.getElementById("updatedAt").textContent = `Atualizado: ${d.updated_at || d.generated_at || "agora"}`;
         const intervalMs = (d.refresh_interval_sec || 30) * 1000;
-        nextRefreshAt = Date.now() + intervalMs;
+        if (d.updated_at_ts) {
+          const target = d.updated_at_ts * 1000 + intervalMs;
+          nextRefreshAt = target > Date.now() + 2000 ? target : Date.now() + intervalMs;
+        } else {
+          nextRefreshAt = Date.now() + intervalMs;
+        }
         renderAll();
       } catch (err) {
         document.getElementById("updatedAt").textContent = "Falha temporária ao atualizar — tentando novamente...";
