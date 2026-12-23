@@ -88,7 +88,9 @@ export default async function handler(req, res) {
         const m = yurl.match(/(?:youtu\.be\/|v=|shorts\/)([A-Za-z0-9_-]{11})/);
         if (!m) continue;
         const vid = m[1];
-        const chKey = ep.channel_key || ep.lang || "";
+        const slugLow = String(ep.slug || "").toLowerCase();
+        const inferredCh = channels.find(c => slugLow.startsWith(c.key.toLowerCase().replace(/-/g, "_") + "_"))?.key || "";
+        const chKey = ep.channel || ep.channel_key || inferredCh || ep.lang || "";
         if (!chKey) continue;
         if (!histPerChannel[chKey]) histPerChannel[chKey] = {};
         const pubAt = ep.scheduled_publish_at || null;
