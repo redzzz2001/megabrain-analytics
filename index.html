@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Mega Brain · Analytics</title>
+  <title>Projeto Mega Brain · Analytics</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -766,8 +766,8 @@
       <div class="brand" id="brandToggle" title="Expandir / recolher menu">
         <div class="brand-mark">MB</div>
         <div class="brand-text">
-          <div class="brand-name">Mega Brain</div>
-          <div class="brand-sub">Analytics</div>
+          <div class="brand-name">Projeto Mega Brain</div>
+          <div class="brand-sub" id="brandDaySub">Dia 4 · Analytics</div>
         </div>
       </div>
 
@@ -821,6 +821,7 @@
           <div class="page-sub" id="updatedAt">Carregando dados ao vivo...</div>
         </div>
         <div class="topbar-right">
+          <div class="status-chip num" id="projectDayPill" title="Projeto Mega Brain iniciado em 19/12/2026">Dia 4</div>
           <div class="status-chip num">
             <span class="live-dot"></span>
             <span id="topCountdown">00:30</span>
@@ -1240,11 +1241,26 @@
       const avoids = (j.avoid_patterns || []).map(x => `<li>${x}</li>`).join("") || `<li>Sem alertas críticos no momento.</li>`;
       const actions = (j.action_items || []).map(x => `<li>${x}</li>`).join("") || `<li>${j.next_week_directives || "Mantendo acompanhamento semanal."}</li>`;
 
+      const perChEntries = Object.entries(j.per_channel || {});
+      const perChHtml = perChEntries.length ? `
+        <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
+          <div class="panel-title" style="margin-bottom:10px;">Ordens Aplicadas por Canal</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
+            ${perChEntries.map(([name, rule]) => `
+              <div class="judge-box">
+                <h4>${name}</h4>
+                <div style="font-size:12.5px;line-height:1.45;color:var(--text-2);">${rule}</div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      ` : "";
+
       document.getElementById("judgePanel").innerHTML = `
         <div class="judge-top">
           <div>
-            <div class="panel-title">Auditoria Semanal da Rede</div>
-            <div class="panel-meta">Modo: ${j.mode || "ativo"} · Atualizado em ${j.updated_at || DATA?.updated_at || "—"}</div>
+            <div class="panel-title">Auditoria do Projeto Mega Brain · Dia ${getProjectDay()}</div>
+            <div class="panel-meta">Aplicado automaticamente nos roteiros e horários · ${j.updated_at || DATA?.updated_at || "—"}</div>
           </div>
           <div class="score-pill">
             <span class="score-num num">${score}</span>
@@ -1266,6 +1282,7 @@
             <ul class="judge-list plan">${actions}</ul>
           </div>
         </div>
+        ${perChHtml}
       `;
     }
 
@@ -1309,8 +1326,21 @@
       document.getElementById("badgeChannels").textContent = (DATA?.channels || []).length;
     }
 
+    function getProjectDay() {
+      // Projeto Mega Brain iniciado em 19/12/2026 (Dia 1)
+      const nowBrt = new Date(Date.now() - 3 * 3600 * 1000);
+      const startUtc = Date.UTC(2026, 11, 19);
+      const todayUtc = Date.UTC(nowBrt.getUTCFullYear(), nowBrt.getUTCMonth(), nowBrt.getUTCDate());
+      return Math.max(1, Math.floor((todayUtc - startUtc) / 86400000) + 1);
+    }
+
     function renderAll() {
       if (!DATA) return;
+      const day = getProjectDay();
+      const dayPill = document.getElementById("projectDayPill");
+      const brandSub = document.getElementById("brandDaySub");
+      if (dayPill) dayPill.textContent = `Dia ${day}`;
+      if (brandSub) brandSub.textContent = `Dia ${day} · Analytics`;
       renderChannelBar();
       renderBadges();
       renderKPIs();
