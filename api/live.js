@@ -394,10 +394,12 @@ export default async function handler(req, res) {
 
     // 4. Live "Produzindo na Nuvem Agora" (public GitHub Actions runs + smooth % progress + just-posted detection, 0 tokens!)
     let producing = [];
+    let producingOk = false;
     try {
       const ghHdrs = { "User-Agent": "ProjetoMegaBrain-Live/1.0", "Accept": "application/vnd.github+json" };
       const runsRes = await fetch("https://api.github.com/repos/redzzz2001/canal-e-se-25d/actions/runs?per_page=8", { headers: ghHdrs });
       if (runsRes.ok) {
+        producingOk = true;
         const runsJson = await runsRes.json();
         const nowMs = Date.now();
         const recentWindowMs = 150 * 1000; // 2.5 min window to catch just-finished runs/jobs
@@ -515,7 +517,8 @@ export default async function handler(req, res) {
       research: research || data.research || null,
       boss: boss || null,
       visual_qc: visual_qc || null,
-      producing
+      producing,
+      producing_ok: producingOk
     });
   } catch (err) {
     return res.status(500).json({ error: String(err) });

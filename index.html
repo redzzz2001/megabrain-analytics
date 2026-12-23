@@ -2339,6 +2339,8 @@
     }
 
     function renderProducing() {
+      // If GitHub API briefly rate-limited on this 30s tick, keep current active bars intact!
+      if (DATA?.producing_ok === false && prodState.size > 0) return;
       const rawItems = DATA?.producing || [];
       const elOv = document.getElementById("producingOverview");
       const elSc = document.getElementById("producingScheduled");
@@ -2361,7 +2363,9 @@
       // 2. Merge incoming active/completed jobs without destroying smooth state
       for (const it of incomingActive) {
         const jobId = String(it.job_id || it.channel_key);
-        if (vanishedJobIds.has(jobId)) continue;
+        // NEVER hide an in_progress job! Only skip completed jobs that already evanesced.
+        if (it.status === "completed" && vanishedJobIds.has(jobId)) continue;
+        if (it.status === "in_progress" && vanishedJobIds.has(jobId)) vanishedJobIds.delete(jobId);
 
         const existing = prodState.get(jobId);
         if (it.status === "completed") {
@@ -2434,7 +2438,7 @@
           }
         }
         container.classList.remove("is-collapsed");
-        container.style.maxHeight = Math.max(420, container.scrollHeight + 80) + "px";
+        container.style.maxHeight = Math.max(900, container.scrollHeight + 120) + "px";
       });
     }
 
