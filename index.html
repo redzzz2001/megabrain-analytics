@@ -1008,6 +1008,43 @@
         background: transparent;
       }
     }
+    .flying-video-pill {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      background: rgba(20, 32, 24, 0.86);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid rgba(74, 222, 128, 0.65);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55), 0 0 24px rgba(34, 197, 94, 0.35);
+      color: #fafafa;
+      font-size: 12.5px;
+      font-weight: 600;
+      will-change: transform, opacity, filter;
+      transition: transform 0.86s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.86s ease, filter 0.86s ease;
+    }
+    .nav-item.tab-land-flash {
+      animation: tabLandFlash 0.95s var(--ease-apple);
+    }
+    @keyframes tabLandFlash {
+      0% { background: rgba(34, 197, 94, 0.28); border-color: rgba(74, 222, 128, 0.75); box-shadow: 0 0 24px rgba(34, 197, 94, 0.4); }
+      100% { background: transparent; border-color: transparent; box-shadow: none; }
+    }
+    .nav-badge.badge-pop {
+      animation: badgePop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+      background: rgba(34, 197, 94, 0.32) !important;
+      color: #4ade80 !important;
+    }
+    @keyframes badgePop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.42); }
+      100% { transform: scale(1); }
+    }
 
     /* ===== TABLET ===== */
     @media (max-width: 1024px) {
@@ -1897,11 +1934,89 @@
       }).join("");
     }
 
+    let prevBadgeCounts = { pub: null, sched: null };
+
     function renderBadges() {
       const all = DATA?.all_videos || [];
-      document.getElementById("badgePublished").textContent = all.filter(isPublicVideo).length;
-      document.getElementById("badgeScheduled").textContent = all.filter(v => !isPublicVideo(v)).length;
+      const pubN = all.filter(isPublicVideo).length;
+      const schedN = all.filter(v => !isPublicVideo(v)).length;
+      const elPub = document.getElementById("badgePublished");
+      const elSched = document.getElementById("badgeScheduled");
+      elPub.textContent = pubN;
+      elSched.textContent = schedN;
       document.getElementById("badgeChannels").textContent = (DATA?.channels || []).length;
+
+      if (prevBadgeCounts.pub !== null && pubN > prevBadgeCounts.pub) {
+        flashSidebarTab("published");
+      }
+      if (prevBadgeCounts.sched !== null && schedN > prevBadgeCounts.sched) {
+        flashSidebarTab("scheduled");
+      }
+      prevBadgeCounts = { pub: pubN, sched: schedN };
+    }
+
+    function flashSidebarTab(tabName) {
+      const btn = document.querySelector(`.nav-item[data-tab="${tabName}"]`);
+      if (!btn) return;
+      const badge = btn.querySelector(".nav-badge");
+      btn.classList.remove("tab-land-flash");
+      void btn.offsetWidth;
+      btn.classList.add("tab-land-flash");
+      if (badge) {
+        badge.classList.remove("badge-pop");
+        void badge.offsetWidth;
+        badge.classList.add("badge-pop");
+        setTimeout(() => badge.classList.remove("badge-pop"), 1400);
+      }
+      setTimeout(() => btn.classList.remove("tab-land-flash"), 1000);
+    }
+
+    function flyCardToNavTab(jobId, chKey, targetTab = "published") {
+      const visibleCard = Array.from(document.querySelectorAll(`.prod-card[data-job-id="${CSS.escape(jobId)}"]`))
+        .find(el => el.offsetParent !== null);
+      const targetBtn = document.querySelector(`.nav-item[data-tab="${targetTab}"]`);
+      if (!visibleCard || !targetBtn) {
+        flashSidebarTab(targetTab);
+        return;
+      }
+
+      const fromRect = visibleCard.getBoundingClientRect();
+      const toRect = targetBtn.getBoundingClientRect();
+      const ch = (DATA?.channels || []).find(c => c.key === chKey) || {};
+      const name = ch.name || chKey;
+      const avatar = ch.avatar
+        ? `<img src="${ch.avatar}" alt="" style="width:20px;height:20px;border-radius:50%;object-fit:cover;" />`
+        : `<span class="ch-dot" style="background:${ch.color || '#22c55e'}"></span>`;
+
+      const pill = document.createElement("div");
+      pill.className = "flying-video-pill";
+      pill.innerHTML = `${avatar}<span>${name}</span><span style="color:#4ade80;">✓</span>`;
+      const startX = fromRect.left + fromRect.width / 2 - 70;
+      const startY = fromRect.top + fromRect.height / 2 - 18;
+      pill.style.left = startX + "px";
+      pill.style.top = startY + "px";
+      pill.style.transform = "translate3d(0, 0, 0) scale(1)";
+      pill.style.opacity = "1";
+      document.body.appendChild(pill);
+
+      const endX = (toRect.left + toRect.width / 2 - 20) - startX;
+      const endY = (toRect.top + toRect.height / 2 - 14) - startY;
+
+      // Step 1: gentle lift upward
+      requestAnimationFrame(() => {
+        pill.style.transform = `translate3d(0, -18px, 0) scale(1.04)`;
+        // Step 2: shrink & fly smoothly straight into the target tab
+        setTimeout(() => {
+          pill.style.transform = `translate3d(${endX}px, ${endY}px, 0) scale(0.28)`;
+          pill.style.opacity = "0.18";
+          pill.style.filter = "blur(2px)";
+        }, 160);
+      });
+
+      setTimeout(() => {
+        pill.remove();
+        flashSidebarTab(targetTab);
+      }, 1020);
     }
 
     function getProjectDay() {
@@ -2017,28 +2132,43 @@
     function triggerPostedEvanescence(jobId) {
       const st = prodState.get(jobId);
       if (!st || st.phase === "posted" || st.phase === "evanescing") return;
+      const chKey = st.channel_key;
+      const prevPubCount = (DATA?.all_videos || []).filter(isPublicVideo).length;
+      const prevSchedCount = (DATA?.all_videos || []).filter(v => !isPublicVideo(v)).length;
+
       st.phase = "posted";
       st.status = "completed";
       st.displayPct = 100;
       st.stage = "Vídeo postado no YouTube!";
       updateProducingCardDOM(jobId);
 
-      // Keep celebrating at 100% green for 4.2s, then dissolve evanescently
+      // Immediately ask /api/live to check this channel's uploads playlist (1 API unit, 0 cache delay!)
+      loadDashboardData(chKey);
+
+      // Keep celebrating at 100% green for 2.8s, then fly to the tab & evanesce smoothly
       setTimeout(() => {
         const curr = prodState.get(jobId);
         if (!curr || curr.phase === "evanescing") return;
         curr.phase = "evanescing";
+
+        const currPubCount = (DATA?.all_videos || []).filter(isPublicVideo).length;
+        const currSchedCount = (DATA?.all_videos || []).filter(v => !isPublicVideo(v)).length;
+        const targetTab = (currSchedCount > prevSchedCount && currPubCount === prevPubCount) ? "scheduled" : "published";
+
+        flyCardToNavTab(jobId, chKey, targetTab);
         document.querySelectorAll(`.prod-card[data-job-id="${CSS.escape(jobId)}"]`).forEach(el => {
           el.classList.add("is-evanescing");
         });
+
         setTimeout(() => {
           markJobVanished(jobId);
           prodState.delete(jobId);
           removeCardWithSmoothFLIP(jobId);
-          // Refresh live data so the brand-new video materializes in "Últimos Publicados"
-          loadDashboardData();
-        }, 1480);
-      }, 4200);
+          // Re-check channel right after landing so the new video + link is guaranteed to appear
+          loadDashboardData(chKey);
+          setTimeout(() => loadDashboardData(chKey), 8000);
+        }, 1250);
+      }, 2800);
     }
 
     function removeCardWithSmoothFLIP(jobId) {
@@ -2304,13 +2434,14 @@
       renderChannelsGrid();
     }
 
-    async function loadDashboardData() {
-      if (isFetching) return;
+    async function loadDashboardData(checkChannel = "") {
+      if (isFetching && !checkChannel) return;
       isFetching = true;
       const btnRef = document.getElementById("btnManualRefresh");
       if (btnRef) btnRef.classList.add("spinning");
       try {
-        let res = await fetch("/api/live?t=" + Date.now(), { cache: "no-store" }).catch(() => ({ ok: false }));
+        const qs = checkChannel ? `&check_channel=${encodeURIComponent(checkChannel)}` : "";
+        let res = await fetch("/api/live?t=" + Date.now() + qs, { cache: "no-store" }).catch(() => ({ ok: false }));
         if (!res.ok) {
           res = await fetch(LIVE_API_URL + "&t=" + Date.now(), {
             headers: { "Accept": "application/vnd.github.v3.raw" },

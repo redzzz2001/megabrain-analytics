@@ -3,13 +3,21 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "s-maxage=25, stale-while-revalidate=10");
 
   try {
-    const [baseResp, resResp] = await Promise.all([
+    const reqUrl = new URL(req.url || "/", "https://analytics-yred.vercel.app");
+    const checkChParam = (reqUrl.searchParams.get("check_channel") || "").trim();
+    if (checkChParam) {
+      res.setHeader("Cache-Control", "no-store");
+    }
+
+    const [baseResp, resResp, histResp] = await Promise.all([
       fetch("https://api.github.com/repos/redzzz2001/megabrain-analytics/contents/dashboard_data.json?ref=data&t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0", "Accept": "application/vnd.github.v3.raw" } }),
-      fetch("https://raw.githubusercontent.com/redzzz2001/megabrain-analytics/data/daily_research.json?t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0" } }).catch(() => ({ ok: false }))
+      fetch("https://raw.githubusercontent.com/redzzz2001/megabrain-analytics/data/daily_research.json?t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0" } }).catch(() => ({ ok: false })),
+      fetch("https://api.github.com/repos/redzzz2001/canal-e-se-25d/contents/video-engine-25d/data/episodes_history.json?ref=main&t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0", "Accept": "application/vnd.github.v3.raw" } }).catch(() => ({ ok: false }))
     ]);
     if (!baseResp.ok) throw new Error("Base JSON fetch failed: " + baseResp.status);
     const data = await baseResp.json();
     const research = resResp && resResp.ok ? await resResp.json().catch(() => null) : null;
+    const epHistory = histResp && histResp.ok ? await histResp.json().catch(() => null) : null;
 
     const ytKey = process.env.YT_API_KEY || "";
     const channels = data.channels || [];
@@ -71,6 +79,59 @@ export default async function handler(req, res) {
       } catch (_) {}
       rssPerChannel[cid] = rssById;
     }));
+
+    // 1b. Merge any newly uploaded/scheduled episodes from episodes_history.json (0 YT quota!)
+    const histPerChannel = {};
+    if (epHistory && Array.isArray(epHistory.episodes)) {
+      for (const ep of epHistory.episodes) {
+        const yurl = String(ep.youtube_url || "");
+        const m = yurl.match(/(?:youtu\.be\/|v=|shorts\/)([A-Za-z0-9_-]{11})/);
+        if (!m) continue;
+        const vid = m[1];
+        const chKey = ep.channel_key || ep.lang || "";
+        if (!chKey) continue;
+        if (!histPerChannel[chKey]) histPerChannel[chKey] = {};
+        const pubAt = ep.scheduled_publish_at || null;
+        const isStillScheduled = pubAt && new Date(pubAt).getTime() > Date.now();
+        histPerChannel[chKey][vid] = {
+          id: vid,
+          title: ep.title || "Short",
+          published_at: ep.created_at || new Date().toISOString(),
+          publish_at: isStillScheduled ? pubAt : null,
+          privacy: isStillScheduled ? "private" : "public",
+          views: 0
+        };
+      }
+    }
+
+    // 1c. INSTANT zero-delay discovery for a channel that just finished posting (1 API unit!)
+    if (ytKey && checkChParam) {
+      const targetKeys = checkChParam.split(",").map(s => s.trim()).filter(Boolean).slice(0, 4);
+      await Promise.all(targetKeys.map(async (tk) => {
+        const ch = channels.find(c => c.key === tk);
+        const cid = ch && (ch.id || ch.channel_id);
+        if (!cid || !cid.startsWith("UC")) return;
+        const uploadsPid = "UU" + cid.slice(2);
+        try {
+          const plRes = await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsPid}&maxResults=5&key=${encodeURIComponent(ytKey)}`);
+          if (plRes.ok) {
+            const plJson = await plRes.json();
+            if (!rssPerChannel[cid]) rssPerChannel[cid] = {};
+            for (const item of (plJson.items || [])) {
+              const vid = item?.snippet?.resourceId?.videoId;
+              if (vid && !rssPerChannel[cid][vid]) {
+                rssPerChannel[cid][vid] = {
+                  id: vid,
+                  title: item.snippet?.title || "Short",
+                  published_at: item.snippet?.publishedAt || new Date().toISOString(),
+                  views: 0
+                };
+              }
+            }
+          }
+        } catch (_) {}
+      }));
+    }
 
     // 2. FAST EXACT PATH: YouTube Data API v3 (ONLY 2 units total for ALL 6 channels + ALL videos!)
     let usedApiV3 = false;
@@ -142,6 +203,7 @@ export default async function handler(req, res) {
       const existingById = {};
       for (const v of ch.videos || []) if (v && v.id) existingById[v.id] = v;
       const rssById = rssPerChannel[cid] || {};
+      const histById = histPerChannel[ch.key] || {};
 
       let liveSubs = ch.subscribers || 0;
       const scrapedVids = {};
@@ -191,16 +253,17 @@ export default async function handler(req, res) {
         } catch (_) {}
       }
 
-      const allIds = new Set([...Object.keys(existingById), ...Object.keys(rssById), ...Object.keys(scrapedVids)]);
+      const allIds = new Set([...Object.keys(existingById), ...Object.keys(rssById), ...Object.keys(histById), ...Object.keys(scrapedVids)]);
       const mergedVideos = [];
 
       for (const vid of allIds) {
         const ex = existingById[vid] || {};
         const rs = rssById[vid] || {};
+        const hs = histById[vid] || {};
         const sc = scrapedVids[vid] || {};
         const ap = apiVideoStats[vid] || null;
 
-        const isPub = ap ? true : (Object.keys(rs).length > 0 || Object.keys(sc).length > 0 || String(ex.privacy || "public").toLowerCase() === "public");
+        const isPub = ap ? true : (Object.keys(rs).length > 0 || Object.keys(sc).length > 0 || (Object.keys(ex).length > 0 ? String(ex.privacy || "public").toLowerCase() === "public" : String(hs.privacy || "public").toLowerCase() === "public"));
         const views = ap ? Math.max(ex.views || 0, ap.views) : Math.max(ex.views || 0, rs.views || 0, sc.views || 0);
         const likes = ap ? ap.likes : (ex.likes || 0);
         const comments = ap ? ap.comments : (ex.comments || 0);
@@ -211,12 +274,12 @@ export default async function handler(req, res) {
           channel_key: ch.key,
           channel_name: ch.name,
           channel_color: ch.color || "#38bdf8",
-          publish_at: isPub ? null : (ex.publish_at || null),
-          title: (ap && ap.title) || sc.title || rs.title || ex.title || "Short",
+          publish_at: isPub ? null : (ex.publish_at || hs.publish_at || null),
+          title: (ap && ap.title) || sc.title || rs.title || ex.title || hs.title || "Short",
           url: `https://youtube.com/shorts/${vid}`,
           thumbnail: ex.thumbnail || `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
-          published_at: (ap && ap.published_at) || rs.published_at || ex.published_at || new Date().toISOString(),
-          privacy: isPub ? "public" : (ex.privacy || "private"),
+          published_at: (ap && ap.published_at) || rs.published_at || ex.published_at || hs.published_at || new Date().toISOString(),
+          privacy: isPub ? "public" : (ex.privacy || hs.privacy || "private"),
           views,
           likes,
           comments,
