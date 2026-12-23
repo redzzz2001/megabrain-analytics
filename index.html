@@ -1163,6 +1163,12 @@
           <span class="nav-label">Pesquisador</span>
         </button>
 
+        <button class="nav-item" data-tab="boss" title="O Chefe (Groq)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2l3 6 6 1-4.5 4.2L17.8 20 12 16.8 6.2 20l1.3-6.8L3 9l6-1 3-6z"/></svg>
+          <span class="nav-label">O Chefe</span>
+          <span class="nav-badge" id="badgeBoss">0</span>
+        </button>
+
         <button class="nav-item" data-tab="channels" title="Canais">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="7" width="20" height="14" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
           <span class="nav-label">Canais</span>
@@ -1294,6 +1300,11 @@
         <div class="panel" id="researchPanel"></div>
       </section>
 
+      <!-- TAB 6: O CHEFE (GROQ) -->
+      <section class="section" id="tab-boss">
+        <div class="panel" id="bossPanel"></div>
+      </section>
+
       <!-- TAB 5: CANAIS -->
       <section class="section" id="tab-channels">
         <div class="channels-grid" id="channelsGrid"></div>
@@ -1311,6 +1322,7 @@
       scheduled: "Programados & Grade",
       judge: "Veredito do Juiz IA",
       research: "Agente Pesquisador",
+      boss: "O Chefe (Groq)",
       channels: "Canais da Rede"
     };
 
@@ -1350,7 +1362,7 @@
     };
     const isPublicVideo = (v) => String(v.privacy || "public").toLowerCase() === "public";
 
-    const TAB_ORDER = ["overview", "published", "scheduled", "judge", "research", "channels"];
+    const TAB_ORDER = ["overview", "published", "scheduled", "judge", "research", "boss", "channels"];
 
     function switchTab(tab) {
       if (tab === activeTab) return;
@@ -1913,6 +1925,11 @@
       elPub.textContent = pubN;
       elSched.textContent = schedN;
       document.getElementById("badgeChannels").textContent = (DATA?.channels || []).length;
+      const elBoss = document.getElementById("badgeBoss");
+      if (elBoss) {
+        const bDec = DATA?.boss?.decisions || [];
+        elBoss.textContent = bDec.length;
+      }
 
       if (prevBadgeCounts.pub !== null && pubN > prevBadgeCounts.pub) {
         flashSidebarTab("published");
@@ -2398,7 +2415,63 @@
       renderScheduled();
       renderJudge();
       renderResearch();
+      renderBoss();
       renderChannelsGrid();
+    }
+
+    function renderBoss() {
+      const el = document.getElementById("bossPanel");
+      if (!el) return;
+      const b = DATA?.boss || {};
+      const stats = b.stats || { approved: 0, rejected: 0 };
+      const allDec = b.decisions || [];
+      const dec = activeChannel === "ALL" ? allDec : allDec.filter(d => d.channel_key === activeChannel);
+      const total = (stats.approved || 0) + (stats.rejected || 0);
+      const rate = total > 0 ? Math.round(((stats.approved || 0) / total) * 100) : 0;
+
+      const chColors = {};
+      for (const c of (DATA?.channels || [])) chColors[c.key] = c.color || "#38bdf8";
+
+      const listHtml = dec.length ? dec.map(d => {
+        const ok = !!d.approved;
+        const badgeStyle = ok
+          ? "color:#4ade80;background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.35);"
+          : "color:#f87171;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);";
+        return `
+          <div class="judge-box" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--text);">
+                <span class="ch-dot" style="background:${chColors[d.channel_key] || '#38bdf8'}"></span>
+                ${d.channel_name || d.channel_key}
+              </span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="num" style="font-size:11.5px;color:var(--text-3);">Rodada ${d.round || 1}/3 · ${d.timestamp || ""}</span>
+                <span class="num" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;${badgeStyle}">${ok ? "✓ APROVADA" : "✕ RECUSADA"} · ${d.score ?? "--"}/100</span>
+              </div>
+            </div>
+            <div style="font-size:14px;font-weight:600;color:var(--text);line-height:1.35;">${d.concept || ""}</div>
+            <div style="font-size:12.5px;color:var(--text-2);line-height:1.45;">${d.reason || ""}</div>
+            ${d.feedback ? `<div style="font-size:11.5px;color:#fbbf24;border-top:1px solid var(--border);padding-top:7px;">Correção enviada ao Gemini: ${d.feedback}</div>` : ""}
+          </div>
+        `;
+      }).join("") : `<div class="empty-state">O Chefe (Groq Llama 3.3 70B) está pronto! Assim que os próximos vídeos rodarem, todas as aprovações e recusas de ideias aparecem aqui ao vivo.</div>`;
+
+      el.innerHTML = `
+        <div class="judge-top">
+          <div>
+            <div class="panel-title">O Chefe · Auditoria de Ideias (Groq Llama 3.3 70B)</div>
+            <div class="panel-meta">Aprova só ideias nota 82+ alinhadas com o Juiz e o Pesquisador · ${b.updated_at || "Aguardando próxima rodada"}</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <div class="time-tag num" style="color:#4ade80;">✓ ${stats.approved || 0} aprovadas</div>
+            <div class="time-tag num" style="color:#f87171;">✕ ${stats.rejected || 0} recusadas</div>
+            <div class="time-tag num">${rate}% aprovação</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">
+          ${listHtml}
+        </div>
+      `;
     }
 
     async function loadDashboardData(checkChannel = "") {
