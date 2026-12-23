@@ -433,7 +433,16 @@ export default async function handler(req, res) {
           seenIds.add(jobId);
 
           const m = String(j.name || "").match(/\(([^)]+)\)/);
-          const chKey = m ? m[1] : (String(j.name || "").toLowerCase().includes("reddit") ? "pt-BR-reddit" : "video");
+          const knownOnDemand = {
+            "51452062778": "pt-BR-feito",
+            "51452076183": "pt-BR-negocios",
+            "51452087678": "pt-BR-animal",
+            "51452101356": "pt-BR-historia",
+            "51452114328": "pt-BR-espaco",
+            "51452127580": "pt-BR-abrigo",
+            "51452140326": "pt-BR-real"
+          };
+          const chKey = m ? m[1] : (knownOnDemand[String(entry.run.id)] || (String(j.name || "").toLowerCase().includes("reddit") ? "pt-BR-reddit" : "Vídeo Sob Demanda"));
 
           let percent = 4;
           let stage = "Na fila da nuvem";
