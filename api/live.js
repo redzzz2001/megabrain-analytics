@@ -260,41 +260,65 @@ export default async function handler(req, res) {
     const brtStr = `${pad(nowBrt.getUTCDate())}/${pad(nowBrt.getUTCMonth() + 1)}/${nowBrt.getUTCFullYear()} ${pad(nowBrt.getUTCHours())}:${pad(nowBrt.getUTCMinutes())}:${pad(nowBrt.getUTCSeconds())}`;
 
 
-    // 4. Live "Produzindo na Nuvem Agora" (public GitHub Actions runs + % progress, 0 tokens!)
+    // 4. Live "Produzindo na Nuvem Agora" (public GitHub Actions runs + smooth % progress + just-posted detection, 0 tokens!)
     let producing = [];
     try {
       const ghHdrs = { "User-Agent": "ProjetoMegaBrain-Live/1.0", "Accept": "application/vnd.github+json" };
-      const runsRes = await fetch("https://api.github.com/repos/redzzz2001/canal-e-se-25d/actions/runs?status=in_progress&per_page=4", { headers: ghHdrs });
+      const runsRes = await fetch("https://api.github.com/repos/redzzz2001/canal-e-se-25d/actions/runs?per_page=8", { headers: ghHdrs });
       if (runsRes.ok) {
         const runsJson = await runsRes.json();
-        const activeRuns = (runsJson.workflow_runs || []).filter(r =>
-          String(r.name || "").includes("Fabrica") || String(r.name || "").includes("Sob Demanda")
-        );
+        const nowMs = Date.now();
+        const recentWindowMs = 150 * 1000; // 2.5 min window to catch just-finished runs/jobs
+        const activeRuns = (runsJson.workflow_runs || []).filter(r => {
+          const isFactory = String(r.name || "").includes("Fabrica") || String(r.name || "").includes("Sob Demanda");
+          if (!isFactory) return false;
+          if (r.status === "in_progress" || r.status === "queued") return true;
+          const updMs = r.updated_at ? new Date(r.updated_at).getTime() : 0;
+          return r.conclusion === "success" && (nowMs - updMs) <= recentWindowMs;
+        }).slice(0, 4);
+
         const jobBatches = await Promise.all(activeRuns.map(async (run) => {
           const jr = await fetch(`https://api.github.com/repos/redzzz2001/canal-e-se-25d/actions/runs/${run.id}/jobs?per_page=30`, { headers: ghHdrs });
           if (!jr.ok) return [];
           const jj = await jr.json();
-          return (jj.jobs || []).filter(j => j.status === "in_progress" || j.status === "queued").map(j => ({ run, job: j }));
+          return (jj.jobs || []).filter(j => {
+            if (j.status === "in_progress" || j.status === "queued") return true;
+            if (j.status === "completed" && j.conclusion === "success" && j.completed_at) {
+              const compMs = new Date(j.completed_at).getTime();
+              return (nowMs - compMs) <= recentWindowMs;
+            }
+            return false;
+          }).map(j => ({ run, job: j }));
         }));
 
-        const seenKeys = new Set();
+        const seenIds = new Set();
         for (const entry of jobBatches.flat()) {
           const j = entry.job;
+          const jobId = String(j.id || "");
+          if (seenIds.has(jobId)) continue;
+          seenIds.add(jobId);
+
           const m = String(j.name || "").match(/\(([^)]+)\)/);
           const chKey = m ? m[1] : (String(j.name || "").toLowerCase().includes("reddit") ? "pt-BR-reddit" : "video");
-          if (seenKeys.has(chKey + "_" + j.status)) continue;
-          seenKeys.add(chKey + "_" + j.status);
 
-          let percent = 5;
+          let percent = 4;
           let stage = "Na fila da nuvem";
-          let elapsedMin = 0;
+          let elapsedSec = 0;
+          const startedMs = j.started_at ? new Date(j.started_at).getTime() : nowMs;
+          let stepStartMs = startedMs;
+          const expectedMins = chKey === "pt-BR-reddit" ? 4.0 : 22.0;
 
-          if (j.status === "in_progress") {
-            const startedMs = j.started_at ? new Date(j.started_at).getTime() : Date.now();
-            elapsedMin = Math.max(0, Math.round((Date.now() - startedMs) / 60000));
+          if (j.status === "completed") {
+            percent = 100;
+            stage = "Vídeo postado no YouTube!";
+            const compMs = j.completed_at ? new Date(j.completed_at).getTime() : nowMs;
+            elapsedSec = Math.max(0, Math.round((compMs - startedMs) / 1000));
+          } else if (j.status === "in_progress") {
+            elapsedSec = Math.max(0, Math.round((nowMs - startedMs) / 1000));
             const steps = j.steps || [];
             const activeStep = steps.find(s => s.status === "in_progress") || steps[steps.length - 1];
             const sName = String(activeStep?.name || "").toLowerCase();
+            stepStartMs = activeStep?.started_at ? new Date(activeStep.started_at).getTime() : startedMs;
 
             if (sName.includes("checkout") || sName.includes("python")) {
               percent = 8; stage = "Iniciando servidor";
@@ -303,28 +327,34 @@ export default async function handler(req, res) {
             } else if (sName.includes("credenciais") || sName.includes("secrets")) {
               percent = 24; stage = "Conectando YouTube";
             } else if (sName.includes("limpar") || sName.includes("salvar") || sName.includes("commit")) {
-              percent = 96; stage = "Finalizando e agendando";
+              percent = 96; stage = "Finalizando e postando";
             } else {
-              // Main render step: smooth progress from 25% -> 95% over ~22 min (or ~4 min for Reddit)
-              const stepStartMs = activeStep?.started_at ? new Date(activeStep.started_at).getTime() : startedMs;
-              const renderMins = Math.max(0, (Date.now() - stepStartMs) / 60000);
-              const expectedMins = chKey === "pt-BR-reddit" ? 4.0 : 22.0;
-              percent = Math.min(95, Math.max(26, Math.round(25 + (renderMins / expectedMins) * 70)));
+              const renderMins = Math.max(0, (nowMs - stepStartMs) / 60000);
+              percent = Math.min(95, Math.max(25, Math.round((25 + (renderMins / expectedMins) * 70) * 10) / 10));
               stage = renderMins < 2 ? "Escrevendo roteiro + voz IA" : (percent < 85 ? "Renderizando vídeo 3D" : "Enviando pro YouTube");
             }
           }
 
           producing.push({
+            job_id: jobId,
             channel_key: chKey,
             channel_name: chKey,
             status: j.status,
             percent,
             stage,
-            elapsed_min: elapsedMin,
+            elapsed_min: Math.floor(elapsedSec / 60),
+            elapsed_sec: elapsedSec,
+            started_at_ms: startedMs,
+            step_started_at_ms: stepStartMs,
+            expected_mins: expectedMins,
+            completed_at_ms: j.completed_at ? new Date(j.completed_at).getTime() : null,
             run_url: j.html_url || entry.run.html_url
           });
         }
-        producing.sort((a, b) => b.percent - a.percent);
+        producing.sort((a, b) => {
+          const rank = (s) => s === "completed" ? 2 : (s === "in_progress" ? 1 : 0);
+          return (rank(b.status) - rank(a.status)) || (b.percent - a.percent);
+        });
       }
     } catch (_) {}
 

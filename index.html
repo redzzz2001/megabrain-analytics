@@ -684,6 +684,140 @@
       font-size: 13px;
     }
 
+    /* ===== LIVE PRODUCING BARS & EVANESCENT POSTED EFFECT ===== */
+    .prod-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+      gap: 10px;
+    }
+    .prod-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.5s ease, box-shadow 0.5s ease, background 0.5s ease;
+    }
+    .prod-card.is-posted {
+      border-color: rgba(34, 197, 94, 0.55);
+      background: linear-gradient(180deg, rgba(34, 197, 94, 0.10) 0%, rgba(20, 20, 24, 0.95) 100%);
+      box-shadow: 0 0 24px rgba(34, 197, 94, 0.16);
+    }
+    .prod-card.is-evanescing {
+      animation: prodEvanesce 1.45s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+      pointer-events: none;
+    }
+    @keyframes prodEvanesce {
+      0% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        filter: blur(0px);
+      }
+      45% {
+        opacity: 0.72;
+        transform: translateY(-6px) scale(0.98);
+        filter: blur(2px);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-18px) scale(0.92);
+        filter: blur(10px);
+      }
+    }
+    .prod-bar-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 99px;
+      overflow: hidden;
+      position: relative;
+    }
+    .prod-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      position: relative;
+      overflow: hidden;
+      transition: width 1.15s linear, background-color 0.6s ease;
+      will-change: width;
+    }
+    .prod-bar-fill::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.38) 50%, transparent 100%);
+      transform: translateX(-100%);
+      animation: prodShimmer 2.4s ease-in-out infinite;
+    }
+    .prod-card.is-posted .prod-bar-fill::after {
+      animation: none;
+      opacity: 0;
+    }
+    @keyframes prodShimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(180%); }
+    }
+    .prod-posted-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #4ade80;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .prod-queue-bar {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text-3);
+    }
+    .prod-queue-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      font-size: 11px;
+    }
+    .video-row.just-posted {
+      animation: videoMaterialize 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      border-radius: 8px;
+    }
+    @keyframes videoMaterialize {
+      0% {
+        opacity: 0;
+        transform: translateY(-8px);
+        filter: blur(6px);
+        background: rgba(34, 197, 94, 0.18);
+      }
+      45% {
+        opacity: 1;
+        transform: translateY(0);
+        filter: blur(0px);
+        background: rgba(34, 197, 94, 0.12);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+        filter: blur(0px);
+        background: transparent;
+      }
+    }
+
     /* ===== TABLET ===== */
     @media (max-width: 1024px) {
       .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1381,12 +1515,13 @@
         </div>
       `;
       for (const v of videos) {
+        const isJustPosted = newlyPostedIds.has(v.id);
         html += `
-          <div class="video-row">
+          <div class="video-row ${isJustPosted ? 'just-posted' : ''}">
             <div class="video-main">
               <img class="video-thumb" src="${v.thumbnail}" alt="" loading="lazy" />
               <div class="video-info">
-                <a class="video-link" href="${v.url}" target="_blank" rel="noopener">${v.title}</a>
+                <a class="video-link" href="${v.url}" target="_blank" rel="noopener">${v.title}${isJustPosted ? ' <span class="prod-posted-pill" style="margin-left:6px;vertical-align:middle;">Novo</span>' : ''}</a>
                 <div class="video-date">${fmtDateShort(v.published_at)}</div>
               </div>
             </div>
@@ -1635,63 +1770,258 @@
       `;
     }
 
+    // ===== SMOOTH LIVE PRODUCING BARS + EVANESCENT POSTED EFFECT =====
+    const prodState = new Map(); // job_id -> { ...item, displayPct, phase: 'active'|'posted'|'evanescing' }
+    const vanishedJobIds = new Set(JSON.parse(sessionStorage.getItem("mb_vanished_jobs") || "[]"));
+    let knownPubIds = null;
+    const newlyPostedIds = new Set();
+
+    function markJobVanished(jobId) {
+      vanishedJobIds.add(jobId);
+      try {
+        sessionStorage.setItem("mb_vanished_jobs", JSON.stringify(Array.from(vanishedJobIds).slice(-60)));
+      } catch (_) {}
+    }
+
+    function fmtElapsed(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${String(r).padStart(2, "0")}`;
+    }
+
+    function computeSmoothPct(st) {
+      if (st.phase === "posted" || st.phase === "evanescing" || st.status === "completed") return 100;
+      let target = Number(st.percent || 10);
+      if (st.status === "in_progress" && st.step_started_at_ms && target >= 25 && target < 96) {
+        const renderMins = Math.max(0, (Date.now() - st.step_started_at_ms) / 60000);
+        const expected = Number(st.expected_mins || 22);
+        const liveEst = 25 + (renderMins / expected) * 70;
+        target = Math.min(95.8, Math.max(target, liveEst));
+      } else if (st.status === "in_progress" && target < 95) {
+        // Gentle calm climb even during setup steps (~0.04%/s)
+        target = Math.min(95.5, (st.displayPct || target) + 0.04);
+      }
+      const prev = st.displayPct != null ? st.displayPct : Math.max(3, target - 1.5);
+      return Math.min(98.5, Math.max(prev, target));
+    }
+
+    function triggerPostedEvanescence(jobId) {
+      const st = prodState.get(jobId);
+      if (!st || st.phase === "posted" || st.phase === "evanescing") return;
+      st.phase = "posted";
+      st.status = "completed";
+      st.displayPct = 100;
+      st.stage = "Vídeo postado no YouTube!";
+      updateProducingCardDOM(jobId);
+
+      // Keep celebrating at 100% green for 4.2s, then dissolve evanescently
+      setTimeout(() => {
+        const curr = prodState.get(jobId);
+        if (!curr || curr.phase === "evanescing") return;
+        curr.phase = "evanescing";
+        document.querySelectorAll(`.prod-card[data-job-id="${CSS.escape(jobId)}"]`).forEach(el => {
+          el.classList.add("is-evanescing");
+        });
+        setTimeout(() => {
+          markJobVanished(jobId);
+          prodState.delete(jobId);
+          document.querySelectorAll(`.prod-card[data-job-id="${CSS.escape(jobId)}"]`).forEach(el => el.remove());
+          syncProducingPanelVisibility();
+          // Refresh live data so the brand-new video materializes in "Últimos Publicados"
+          loadDashboardData();
+        }, 1480);
+      }, 4200);
+    }
+
+    function syncProducingPanelVisibility() {
+      const activeCount = Array.from(prodState.values()).filter(s => s.status !== "queued").length;
+      const queuedCount = (DATA?.producing || []).filter(i => i.status === "queued").length;
+      const show = activeCount > 0 || queuedCount > 0;
+      ["producingOverview", "producingScheduled"].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.style.display = show ? "block" : "none";
+        const cntEl = el.querySelector(".prod-active-count");
+        if (cntEl) cntEl.textContent = String(activeCount);
+      });
+    }
+
+    function buildProducingCardHTML(st, chMap) {
+      const ch = chMap[st.channel_key] || {};
+      const name = ch.name || st.channel_name || st.channel_key;
+      const color = ch.color || "#38bdf8";
+      const isPosted = st.phase === "posted" || st.phase === "evanescing";
+      const barColor = isPosted ? "#22c55e" : color;
+      const pct = isPosted ? 100 : Math.max(2, Math.min(99, st.displayPct || st.percent || 8));
+      const avatar = ch.avatar
+        ? `<img src="${ch.avatar}" alt="" style="width:24px;height:24px;border-radius:50%;object-fit:cover;border:1px solid var(--border);flex-shrink:0;" />`
+        : `<span class="ch-dot" style="background:${color}"></span>`;
+      const elapsedSec = st.started_at_ms && !isPosted
+        ? Math.max(0, Math.floor((Date.now() - st.started_at_ms) / 1000))
+        : (st.elapsed_sec || 0);
+
+      return `
+        <div class="prod-card ${isPosted ? 'is-posted' : ''} ${st.phase === 'evanescing' ? 'is-evanescing' : ''}" data-job-id="${st.job_id}">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              ${avatar}
+              <span style="font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${name}</span>
+            </div>
+            <span class="prod-pct num" style="font-size:13px;font-weight:700;color:${barColor};">${isPosted ? '100%' : Math.floor(pct) + '%'}</span>
+          </div>
+          <div class="prod-bar-track">
+            <div class="prod-bar-fill" style="width:${pct.toFixed(2)}%;background-color:${barColor};"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--text-3);gap:8px;">
+            <span class="prod-stage">${isPosted ? '<span class="prod-posted-pill">✓ Vídeo postado!</span>' : (st.stage || 'Renderizando vídeo 3D')}</span>
+            <span class="prod-time num">${fmtElapsed(elapsedSec)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateProducingCardDOM(jobId) {
+      const st = prodState.get(jobId);
+      if (!st) return;
+      const isPosted = st.phase === "posted" || st.phase === "evanescing";
+      const pct = isPosted ? 100 : Math.max(2, Math.min(99, st.displayPct || st.percent || 8));
+      const ch = (DATA?.channels || []).find(c => c.key === st.channel_key) || {};
+      const barColor = isPosted ? "#22c55e" : (ch.color || "#38bdf8");
+      const elapsedSec = st.started_at_ms && !isPosted
+        ? Math.max(0, Math.floor((Date.now() - st.started_at_ms) / 1000))
+        : (st.elapsed_sec || 0);
+
+      document.querySelectorAll(`.prod-card[data-job-id="${CSS.escape(jobId)}"]`).forEach(card => {
+        if (isPosted) card.classList.add("is-posted");
+        const fill = card.querySelector(".prod-bar-fill");
+        const pctEl = card.querySelector(".prod-pct");
+        const stageEl = card.querySelector(".prod-stage");
+        const timeEl = card.querySelector(".prod-time");
+        if (fill) {
+          fill.style.width = `${pct.toFixed(2)}%`;
+          fill.style.backgroundColor = barColor;
+        }
+        if (pctEl) {
+          pctEl.textContent = `${Math.floor(pct)}%`;
+          pctEl.style.color = barColor;
+        }
+        if (stageEl) {
+          const nextHtml = isPosted ? `<span class="prod-posted-pill">✓ Vídeo postado!</span>` : (st.stage || "Renderizando vídeo 3D");
+          if (stageEl.innerHTML !== nextHtml) stageEl.innerHTML = nextHtml;
+        }
+        if (timeEl) timeEl.textContent = fmtElapsed(elapsedSec);
+      });
+    }
+
+    function tickProducingBars() {
+      if (!prodState.size) return;
+      for (const [jobId, st] of prodState.entries()) {
+        if (st.phase === "active" && st.status === "in_progress") {
+          st.displayPct = computeSmoothPct(st);
+          updateProducingCardDOM(jobId);
+        }
+      }
+    }
+
     function renderProducing() {
-      const items = DATA?.producing || [];
+      const rawItems = DATA?.producing || [];
       const elOv = document.getElementById("producingOverview");
       const elSc = document.getElementById("producingScheduled");
       if (!elOv || !elSc) return;
-      if (!items.length) {
+
+      const chMap = {};
+      for (const c of (DATA?.channels || [])) chMap[c.key] = c;
+
+      const incomingActive = rawItems.filter(it => it.status === "in_progress" || it.status === "completed");
+      const queuedItems = rawItems.filter(it => it.status === "queued");
+      const incomingIds = new Set(incomingActive.map(it => String(it.job_id || it.channel_key)));
+
+      // 1. Detect jobs that were active before and just finished (disappeared from in_progress)
+      for (const [jobId, st] of prodState.entries()) {
+        if (st.phase === "active" && !incomingIds.has(jobId)) {
+          triggerPostedEvanescence(jobId);
+        }
+      }
+
+      // 2. Merge incoming active/completed jobs without destroying smooth state
+      for (const it of incomingActive) {
+        const jobId = String(it.job_id || it.channel_key);
+        if (vanishedJobIds.has(jobId)) continue;
+
+        const existing = prodState.get(jobId);
+        if (it.status === "completed") {
+          if (!existing) {
+            prodState.set(jobId, { ...it, job_id: jobId, displayPct: 92, phase: "active" });
+            setTimeout(() => triggerPostedEvanescence(jobId), 350);
+          } else if (existing.phase === "active") {
+            triggerPostedEvanescence(jobId);
+          }
+        } else {
+          if (!existing) {
+            const startPct = Math.max(3, Number(it.percent || 8) - 1.2);
+            prodState.set(jobId, { ...it, job_id: jobId, displayPct: startPct, phase: "active" });
+          } else if (existing.phase === "active") {
+            existing.percent = Math.max(existing.percent || 0, Number(it.percent || 0));
+            existing.stage = it.stage || existing.stage;
+            existing.step_started_at_ms = it.step_started_at_ms || existing.step_started_at_ms;
+            existing.started_at_ms = it.started_at_ms || existing.started_at_ms;
+            existing.displayPct = computeSmoothPct(existing);
+          }
+        }
+      }
+
+      const activeList = Array.from(prodState.values());
+      if (!activeList.length && !queuedItems.length) {
         elOv.style.display = "none";
         elSc.style.display = "none";
         return;
       }
-      const chMap = {};
-      for (const c of (DATA?.channels || [])) chMap[c.key] = c;
 
-      const cards = items.map(it => {
-        const ch = chMap[it.channel_key] || {};
-        const name = ch.name || it.channel_name || it.channel_key;
-        const color = ch.color || "#38bdf8";
-        const avatar = ch.avatar
-          ? `<img src="${ch.avatar}" alt="" style="width:24px;height:24px;border-radius:50%;object-fit:cover;border:1px solid var(--border);" />`
-          : `<span class="ch-dot" style="background:${color}"></span>`;
-        const pct = Math.max(2, Math.min(99, Number(it.percent || 10)));
-        return `
-          <div class="judge-box" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-                ${avatar}
-                <span style="font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${name}</span>
+      const queueHtml = queuedItems.length ? `
+        <div class="prod-queue-bar">
+          <span>Na fila (${queuedItems.length}):</span>
+          ${queuedItems.map(q => {
+            const ch = chMap[q.channel_key] || {};
+            const name = ch.name || q.channel_name || q.channel_key;
+            const color = ch.color || "#71717a";
+            return `<span class="prod-queue-chip"><span class="ch-dot" style="width:6px;height:6px;background:${color}"></span>${name}</span>`;
+          }).join("")}
+        </div>
+      ` : "";
+
+      // Ensure shell exists in both containers without wiping active animated cards
+      [elOv, elSc].forEach(container => {
+        if (!container.querySelector(".prod-grid")) {
+          container.innerHTML = `
+            <div class="panel-head" style="margin-bottom:12px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="live-dot" style="background:var(--blue);box-shadow:0 0 0 3px rgba(56,189,248,0.22);"></span>
+                <div class="panel-title">Produzindo na Nuvem Agora (<span class="num prod-active-count">${activeList.length}</span>)</div>
               </div>
-              <span class="num" style="font-size:13px;font-weight:700;color:${color};">${pct}%</span>
+              <div class="panel-meta">Barra ao vivo · Some quando postar</div>
             </div>
-            <div style="height:5px;background:rgba(255,255,255,0.08);border-radius:99px;overflow:hidden;">
-              <div style="height:100%;width:${pct}%;background:${color};border-radius:99px;transition:width .6s ease;"></div>
-            </div>
-            <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-3);">
-              <span>${it.stage || "Renderizando vídeo"}</span>
-              <span class="num">${it.elapsed_min != null ? it.elapsed_min + " min" : ""}</span>
-            </div>
-          </div>
-        `;
-      }).join("");
+            <div class="prod-grid"></div>
+            <div class="prod-queue-wrap"></div>
+          `;
+        }
+        const grid = container.querySelector(".prod-grid");
+        const qWrap = container.querySelector(".prod-queue-wrap");
+        const cntEl = container.querySelector(".prod-active-count");
+        if (cntEl) cntEl.textContent = String(activeList.length);
+        if (qWrap) qWrap.innerHTML = queueHtml;
 
-      const html = `
-        <div class="panel-head" style="margin-bottom:12px;">
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span class="live-dot" style="background:var(--blue);box-shadow:0 0 0 3px rgba(56,189,248,0.22);"></span>
-            <div class="panel-title">Produzindo na Nuvem Agora (<span class="num">${items.length}</span>)</div>
-          </div>
-          <div class="panel-meta">Atualiza automaticamente a cada 30s</div>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;">
-          ${cards}
-        </div>
-      `;
-      elOv.innerHTML = html;
-      elSc.innerHTML = html;
-      elOv.style.display = "block";
-      elSc.style.display = "block";
+        // Add any newly started cards in-place, update existing ones smoothly
+        for (const st of activeList) {
+          const cardEl = grid.querySelector(`.prod-card[data-job-id="${CSS.escape(st.job_id)}"]`);
+          if (!cardEl) {
+            grid.insertAdjacentHTML("beforeend", buildProducingCardHTML(st, chMap));
+          } else {
+            updateProducingCardDOM(st.job_id);
+          }
+        }
+        container.style.display = "block";
+      });
     }
 
     function renderAll() {
@@ -1732,6 +2062,18 @@
           res = await fetch("dashboard_data.json?t=" + Date.now(), { cache: "no-store" });
         }
         const d = await res.json();
+        const currPubIds = (d.all_videos || []).filter(isPublicVideo).map(v => v.id);
+        if (knownPubIds === null) {
+          knownPubIds = new Set(currPubIds);
+        } else {
+          for (const vid of currPubIds) {
+            if (!knownPubIds.has(vid)) {
+              knownPubIds.add(vid);
+              newlyPostedIds.add(vid);
+              setTimeout(() => newlyPostedIds.delete(vid), 12000);
+            }
+          }
+        }
         DATA = d;
         checkAndNotifyChanges(d);
         document.getElementById("updatedAt").textContent = `Atualizado: ${d.updated_at || d.generated_at || "agora"}`;
@@ -1758,6 +2100,7 @@
       const elSide = document.getElementById("sideCountdown");
       if (elTop) elTop.textContent = str;
       if (elSide) elSide.textContent = `Ao vivo · ${str}`;
+      tickProducingBars();
       if (rem <= 0) loadDashboardData();
     }, 1000);
 
