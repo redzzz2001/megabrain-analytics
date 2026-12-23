@@ -11,7 +11,7 @@ export default async function handler(req, res) {
 
     const [baseResp, resResp, histResp, bossResp, visResp] = await Promise.all([
       fetch("https://api.github.com/repos/redzzz2001/megabrain-analytics/contents/dashboard_data.json?ref=data&t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0", "Accept": "application/vnd.github.v3.raw" } }),
-      fetch("https://raw.githubusercontent.com/redzzz2001/megabrain-analytics/data/daily_research.json?t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0" } }).catch(() => ({ ok: false })),
+      fetch("https://api.github.com/repos/redzzz2001/canal-e-se-25d/contents/video-engine-25d/data/daily_research.json?ref=main&t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0", "Accept": "application/vnd.github.v3.raw" } }).catch(() => ({ ok: false })),
       fetch("https://api.github.com/repos/redzzz2001/canal-e-se-25d/contents/video-engine-25d/data/episodes_history.json?ref=main&t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0", "Accept": "application/vnd.github.v3.raw" } }).catch(() => ({ ok: false })),
       fetch("https://api.github.com/repos/redzzz2001/canal-e-se-25d/contents/video-engine-25d/data/boss_decisions.json?ref=main&t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0", "Accept": "application/vnd.github.v3.raw" } }).catch(() => ({ ok: false })),
       fetch("https://api.github.com/repos/redzzz2001/canal-e-se-25d/contents/video-engine-25d/data/visual_inspector_log.json?ref=main&t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0", "Accept": "application/vnd.github.v3.raw" } }).catch(() => ({ ok: false }))
