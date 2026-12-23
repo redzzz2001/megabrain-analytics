@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/trigger?slot=1",
+      "schedule": "0 10 * * *"
+    },
+    {
+      "path": "/api/trigger?slot=2",
+      "schedule": "30 14 * * *"
+    }
+  ]
+}
