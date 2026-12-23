@@ -2138,6 +2138,24 @@
       return `${m}:${String(r).padStart(2, "0")}`;
     }
 
+    function fmtRemainingETA(st, pct, elapsedSec) {
+      if (st.phase === "posted" || st.phase === "evanescing" || pct >= 99) return "";
+      if (pct >= 96) return "Finalizando...";
+      const expectedSec = Number(st.expected_mins || 22) * 60;
+      const baseRem = Math.max(20, expectedSec - elapsedSec);
+      let remSec = baseRem;
+      if (pct >= 14 && elapsedSec >= 45) {
+        const paceRem = elapsedSec * ((100 - pct) / Math.max(1, pct));
+        // Smooth blend between live pace and baseline so ETA stays accurate & steady
+        remSec = Math.max(15, Math.min(3600, paceRem * 0.72 + baseRem * 0.28));
+      }
+      const s = Math.round(remSec);
+      if (s < 60) return `falta ~${s}s`;
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `falta ~${m}m ${String(r).padStart(2, "0")}s`;
+    }
+
     function computeSmoothPct(st) {
       if (st.phase === "posted" || st.phase === "evanescing" || st.status === "completed") return 100;
       let target = Number(st.percent || 10);
@@ -2289,7 +2307,7 @@
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--text-3);gap:8px;">
             <span class="prod-stage">${isPosted ? '<span class="prod-posted-pill">✓ Vídeo postado!</span>' : (st.stage || 'Renderizando vídeo 3D')}</span>
-            <span class="prod-time num">${fmtElapsed(elapsedSec)}</span>
+            <span class="prod-time num" style="white-space:nowrap;">${isPosted ? fmtElapsed(elapsedSec) : (fmtElapsed(elapsedSec) + ' · ' + fmtRemainingETA(st, pct, elapsedSec))}</span>
           </div>
         </div>
       `;
@@ -2324,7 +2342,11 @@
           const nextHtml = isPosted ? `<span class="prod-posted-pill">✓ Vídeo postado!</span>` : (st.stage || "Renderizando vídeo 3D");
           if (stageEl.innerHTML !== nextHtml) stageEl.innerHTML = nextHtml;
         }
-        if (timeEl) timeEl.textContent = fmtElapsed(elapsedSec);
+        if (timeEl) {
+          timeEl.textContent = isPosted
+            ? fmtElapsed(elapsedSec)
+            : `${fmtElapsed(elapsedSec)} · ${fmtRemainingETA(st, pct, elapsedSec)}`;
+        }
       });
     }
 
