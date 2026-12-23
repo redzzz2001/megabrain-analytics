@@ -42,6 +42,8 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       background-color: var(--bg);
+      scrollbar-width: none;
+      -ms-overflow-style: none;
       /* Static zero-cost obsidian light caustics so Liquid Glass edges refract real depth at 60 FPS */
       background-image:
         radial-gradient(ellipse 65% 45% at 18% 0%, rgba(56, 189, 248, 0.16) 0%, rgba(99, 102, 241, 0.06) 45%, transparent 72%),
@@ -53,6 +55,13 @@
       -webkit-font-smoothing: antialiased;
       min-height: 100vh;
       overflow-x: hidden;
+    }
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar,
+    *::-webkit-scrollbar {
+      width: 0;
+      height: 0;
+      display: none;
     }
 
     .num { font-variant-numeric: tabular-nums; }
@@ -466,11 +475,11 @@
       overflow: hidden;
       transition: border-color 0.24s ease;
     }
-    /* Desktop-only true Apple Liquid Glass optical refraction distortion (60 FPS on PC, zero overhead on mobile) */
+    /* Clean high-clarity Apple dark glass (zero edge displacement clipping) */
     @media (min-width: 769px) {
       .sidebar, .panel, .kpi {
-        backdrop-filter: var(--glass-refract);
-        -webkit-backdrop-filter: var(--glass-blur);
+        backdrop-filter: blur(18px) saturate(185%) brightness(1.05);
+        -webkit-backdrop-filter: blur(18px) saturate(185%) brightness(1.05);
       }
     }
     .panel:hover {
