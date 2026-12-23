@@ -2123,21 +2123,20 @@
       st.phase = "posted";
       st.status = "completed";
       st.displayPct = 100;
-      st.stage = "Vídeo postado no YouTube!";
+      st.stage = "Vídeo enviado pro YouTube!";
       updateProducingCardDOM(jobId);
 
       // Immediately ask /api/live to check this channel's uploads playlist (1 API unit, 0 cache delay!)
       loadDashboardData(chKey);
 
-      // Keep celebrating at 100% green for 2.8s, then fly to the tab & evanesce smoothly
+      // Keep celebrating at 100% green for 2.8s, then fly to the exact tab (Publicados or Programados) & evanesce smoothly
       setTimeout(() => {
         const curr = prodState.get(jobId);
         if (!curr || curr.phase === "evanescing") return;
         curr.phase = "evanescing";
 
         const currPubCount = (DATA?.all_videos || []).filter(isPublicVideo).length;
-        const currSchedCount = (DATA?.all_videos || []).filter(v => !isPublicVideo(v)).length;
-        const targetTab = (currSchedCount > prevSchedCount && currPubCount === prevPubCount) ? "scheduled" : "published";
+        const targetTab = (currPubCount > prevPubCount) ? "published" : "scheduled";
 
         flyCardToNavTab(jobId, chKey, targetTab);
         document.querySelectorAll(`.prod-card[data-job-id="${CSS.escape(jobId)}"]`).forEach(el => {

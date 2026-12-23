@@ -163,6 +163,7 @@ export default async function handler(req, res) {
                   apiChannelStats[item.id] = {
                     subscribers: parseInt(item.statistics?.subscriberCount || "0", 10),
                     views: parseInt(item.statistics?.viewCount || "0", 10),
+                    videoCount: parseInt(item.statistics?.videoCount || "0", 10),
                     avatar: item.snippet?.thumbnails?.default?.url || item.snippet?.thumbnails?.medium?.url || "",
                     title: item.snippet?.title || ""
                   };
@@ -193,6 +194,68 @@ export default async function handler(req, res) {
         }
 
         await Promise.all(apiCalls);
+
+        // 2b. AUTO-DETECT brand-new PUBLIC videos via official YouTube API (1 unit ONLY when videoCount grew!)
+        const cidsToDiscover = [];
+        for (const ch of channels) {
+          const cid = ch.id || ch.channel_id;
+          if (!cid || !cid.startsWith("UC")) continue;
+          const livePubCount = apiChannelStats[cid]?.videoCount || 0;
+          const knownPubIds = new Set([
+            ...(ch.videos || []).filter(v => v && String(v.privacy || "public").toLowerCase() === "public").map(v => v.id),
+            ...Object.keys(rssPerChannel[cid] || {})
+          ]);
+          const hasDueScheduled = (ch.videos || []).some(v =>
+            v && String(v.privacy || "").toLowerCase() !== "public" && v.publish_at && new Date(v.publish_at).getTime() <= Date.now()
+          );
+          if (livePubCount > knownPubIds.size || hasDueScheduled) {
+            cidsToDiscover.push(cid);
+          }
+        }
+        if (cidsToDiscover.length) {
+          const newFoundIds = [];
+          await Promise.all(cidsToDiscover.slice(0, 6).map(async (cid) => {
+            const uploadsPid = "UU" + cid.slice(2);
+            try {
+              const plRes = await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsPid}&maxResults=5&key=${encodeURIComponent(ytKey)}`);
+              if (plRes.ok) {
+                const plJson = await plRes.json();
+                if (!rssPerChannel[cid]) rssPerChannel[cid] = {};
+                for (const item of (plJson.items || [])) {
+                  const vid = item?.snippet?.resourceId?.videoId;
+                  if (vid && !apiVideoStats[vid]) {
+                    rssPerChannel[cid][vid] = {
+                      id: vid,
+                      title: item.snippet?.title || "Short",
+                      published_at: item.snippet?.publishedAt || new Date().toISOString(),
+                      views: 0
+                    };
+                    newFoundIds.push(vid);
+                  }
+                }
+              }
+            } catch (_) {}
+          }));
+          if (newFoundIds.length) {
+            try {
+              const vRes = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet,contentDetails&id=${Array.from(new Set(newFoundIds)).slice(0, 50).join(",")}&key=${encodeURIComponent(ytKey)}`);
+              if (vRes.ok) {
+                const vj = await vRes.json();
+                for (const item of (vj?.items || [])) {
+                  apiVideoStats[item.id] = {
+                    title: item.snippet?.title || "",
+                    published_at: item.snippet?.publishedAt || "",
+                    views: parseInt(item.statistics?.viewCount || "0", 10),
+                    likes: parseInt(item.statistics?.likeCount || "0", 10),
+                    comments: parseInt(item.statistics?.commentCount || "0", 10),
+                    duration_sec: parseIsoDur(item.contentDetails?.duration)
+                  };
+                }
+              }
+            } catch (_) {}
+          }
+        }
+
         if (Object.keys(apiVideoStats).length > 0 || Object.keys(apiChannelStats).length > 0) {
           usedApiV3 = true;
         }
