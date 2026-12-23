@@ -1343,7 +1343,7 @@
       document.getElementById("schedCount").textContent = sched.length;
       const listEl = document.getElementById("scheduledList");
       if (!sched.length) {
-        listEl.innerHTML = `<div class="empty-state">Nenhum vídeo programado na fila agora. Novos vídeos são gerados automaticamente às 08:30.</div>`;
+        listEl.innerHTML = `<div class="empty-state">Nenhum vídeo programado na fila agora. Novos vídeos são gerados automaticamente às 07:00.</div>`;
       } else {
         listEl.innerHTML = sched.map(v => `
           <div class="queue-item">
@@ -1500,7 +1500,7 @@
 
       const entries = Object.entries(chMap).filter(([k]) => activeChannel === "ALL" || activeChannel === k);
       if (!trends.length && !entries.length) {
-        el.innerHTML = `<div class="empty-state">Aguardando a pesquisa diária das 08:00 BRT.</div>`;
+        el.innerHTML = `<div class="empty-state">Aguardando a pesquisa do Agente Pesquisador (a cada 2 dias às 06:00 BRT).</div>`;
         return;
       }
 
@@ -1524,7 +1524,7 @@
         <div class="judge-top">
           <div>
             <div class="panel-title">Tendências Diárias do Brasil · Dia ${r.project_day || getProjectDay()}</div>
-            <div class="panel-meta">Roda automaticamente todo dia às 08:00 (Brasília) · Última pesquisa: ${r.updated_at || r.date || "hoje"}</div>
+            <div class="panel-meta">Roda a cada 2 dias às 06:00 (Brasília) · Última pesquisa: ${r.updated_at || r.date || "hoje"}</div>
           </div>
           <div class="time-tag">Google Trends + YT + Reddit</div>
         </div>
