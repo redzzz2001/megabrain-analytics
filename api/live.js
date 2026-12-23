@@ -216,7 +216,7 @@ export default async function handler(req, res) {
         }
         if (cidsToDiscover.length) {
           const newFoundIds = [];
-          await Promise.all(cidsToDiscover.slice(0, 6).map(async (cid) => {
+          await Promise.all(cidsToDiscover.map(async (cid) => {
             const uploadsPid = "UU" + cid.slice(2);
             try {
               const plRes = await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsPid}&maxResults=5&key=${encodeURIComponent(ytKey)}`);
