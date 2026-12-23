@@ -297,7 +297,7 @@
     /* ===== KPI GRID ===== */
     .kpis {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 12px;
       margin-bottom: 20px;
     }
@@ -642,7 +642,7 @@
     .ch-card-meta { font-size: 12px; color: var(--text-3); margin-top: 2px; }
     .ch-card-stats {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 8px;
       padding-top: 12px;
       border-top: 1px solid var(--border);
@@ -1081,6 +1081,7 @@
       const pubVideos = (d.all_videos || []).filter(isPublicVideo);
       const currState = {
         pubIds: pubVideos.map(v => v.id),
+        over1kIds: pubVideos.filter(v => Number(v.views || 0) >= 1000).map(v => v.id),
         judgeAt: d.judge?.updated_at || "",
         researchDate: d.research?.date || ""
       };
@@ -1091,11 +1092,19 @@
       try {
         const prev = JSON.parse(prevRaw);
         const prevSet = new Set(prev.pubIds || []);
+        const prev1kSet = new Set(prev.over1kIds || []);
         for (const v of pubVideos) {
           if (!prevSet.has(v.id)) {
             sendBrowserNotification(
               `Novo vídeo no ar · ${v.channel_name}`,
               v.title,
+              v.url || "https://analytics-yred.vercel.app/"
+            );
+          }
+          if (Number(v.views || 0) >= 1000 && !prev1kSet.has(v.id)) {
+            sendBrowserNotification(
+              `1.000 views batidas! · ${v.channel_name}`,
+              `O vídeo "${v.title}" alcançou 1.000 visualizações, clique para ver!`,
               v.url || "https://analytics-yred.vercel.app/"
             );
           }
@@ -1158,11 +1167,18 @@
         eng = c.avg_engagement_pct ?? c.engagement_pct ?? c.engagement_rate ?? 0;
       }
 
+      const ivv = pubVideos.length > 0 ? Math.round(views / pubVideos.length) : 0;
+
       document.getElementById("kpiGrid").innerHTML = `
         <div class="kpi">
           <div class="kpi-lbl">Visualizações</div>
           <div class="kpi-val num">${fmt(views)}</div>
           <div class="kpi-sub">${pubVideos.length} vídeos publicados</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl" title="Índice de Views por Vídeo (Média de views por vídeo publicado)">IVV (Views/Vídeo)</div>
+          <div class="kpi-val num">${fmt(ivv)}</div>
+          <div class="kpi-sub">Média por vídeo publicado</div>
         </div>
         <div class="kpi">
           <div class="kpi-lbl">Inscritos</div>
@@ -1409,8 +1425,10 @@
     function renderChannelsGrid() {
       const chs = DATA?.channels || [];
       document.getElementById("channelsGrid").innerHTML = chs.map(c => {
-        const pubCount = (c.videos || []).filter(isPublicVideo).length;
+        const pubVids = (c.videos || []).filter(isPublicVideo);
+        const pubCount = pubVids.length;
         const schedCount = (c.videos || []).filter(v => !isPublicVideo(v)).length;
+        const chIvv = pubCount > 0 ? Math.round((c.total_views || 0) / pubCount) : 0;
         return `
           <div class="ch-card" onclick="selectChannel('${c.key}'); switchTab('overview');">
             <div class="ch-card-head">
@@ -1426,11 +1444,15 @@
                 <div class="ch-stat-val">${fmt(c.total_views)}</div>
               </div>
               <div>
+                <div class="ch-stat-lbl" title="Índice de Views por Vídeo">IVV</div>
+                <div class="ch-stat-val" style="color:var(--blue);">${fmt(chIvv)}</div>
+              </div>
+              <div>
                 <div class="ch-stat-lbl">Inscritos</div>
                 <div class="ch-stat-val">${fmt(c.subscribers)}</div>
               </div>
               <div>
-                <div class="ch-stat-lbl">Publicados</div>
+                <div class="ch-stat-lbl">Vídeos</div>
                 <div class="ch-stat-val">${pubCount}</div>
               </div>
             </div>
