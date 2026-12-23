@@ -1013,6 +1013,40 @@
       100% { transform: scale(1); }
     }
 
+    .metric-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .metric-tab {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.2s var(--ease-apple), border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+    }
+    .metric-tab:hover { color: var(--text); border-color: var(--border-strong); transform: translateY(-1px); }
+    .metric-tab:active { transform: scale(0.95); }
+    .metric-tab.active {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: rgba(255, 255, 255, 0.32);
+      color: #fafafa;
+      font-weight: 600;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    .kpi { cursor: pointer; }
+    .kpi.kpi-selected {
+      border-color: rgba(255, 255, 255, 0.32);
+      box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 12px 34px rgba(0, 0, 0, 0.58);
+    }
+
     /* ===== TABLET ===== */
     @media (max-width: 1024px) {
       .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1225,6 +1259,25 @@
         <div class="panel producing-shell is-collapsed" id="producingOverview" style="margin-bottom:18px;border-color:rgba(56,189,248,0.28);"></div>
         <div class="kpis" id="kpiGrid"></div>
 
+        <div class="panel" id="timelinePanel" style="margin-bottom:20px;">
+          <div class="panel-head" style="margin-bottom:14px;">
+            <div>
+              <div class="panel-title" id="timelineTitle">Evolução no Tempo · Todos os Canais</div>
+              <div class="panel-meta" id="timelineSub">Crescimento acumulado por data · clique em qualquer métrica</div>
+            </div>
+            <div class="metric-tabs" id="metricTabs">
+              <button class="metric-tab active" data-metric="views" onclick="selectTimelineMetric('views')"><span class="ch-dot" style="width:7px;height:7px;background:#38bdf8;"></span>Visualizações</button>
+              <button class="metric-tab" data-metric="subscribers" onclick="selectTimelineMetric('subscribers')"><span class="ch-dot" style="width:7px;height:7px;background:#a855f7;"></span>Inscritos</button>
+              <button class="metric-tab" data-metric="likes" onclick="selectTimelineMetric('likes')"><span class="ch-dot" style="width:7px;height:7px;background:#f43f5e;"></span>Curtidas</button>
+              <button class="metric-tab" data-metric="ivv" onclick="selectTimelineMetric('ivv')"><span class="ch-dot" style="width:7px;height:7px;background:#22c55e;"></span>IVV</button>
+              <button class="metric-tab" data-metric="engagement" onclick="selectTimelineMetric('engagement')"><span class="ch-dot" style="width:7px;height:7px;background:#f59e0b;"></span>Engajamento</button>
+            </div>
+          </div>
+          <div style="height: 250px; position: relative;">
+            <canvas id="timelineChart"></canvas>
+          </div>
+        </div>
+
         <div class="grid-2">
           <div class="panel">
             <div class="panel-head">
@@ -1338,7 +1391,9 @@
     let DATA = null;
     let activeChannel = "ALL";
     let activeTab = "overview";
+    let activeMetric = "views";
     let chartInstance = null;
+    let timelineChartInstance = null;
     let nextRefreshAt = Date.now() + 30000;
     let isFetching = false;
 
@@ -1398,7 +1453,7 @@
         titleEl.classList.add("title-slide");
       }
       document.getElementById("sidebar").classList.remove("expanded");
-      if (tab === "overview" && DATA) setTimeout(renderChart, 40);
+      if (tab === "overview" && DATA) setTimeout(() => { renderChart(); renderTimelineChart(); }, 40);
     }
 
     document.querySelectorAll(".nav-item").forEach(btn => {
@@ -1663,12 +1718,12 @@
         : `${ivvPct}% da meta de 1.000/vídeo`;
 
       document.getElementById("kpiGrid").innerHTML = `
-        <div class="kpi">
+        <div class="kpi ${activeMetric === 'views' ? 'kpi-selected' : ''}" onclick="selectTimelineMetric('views')">
           <div class="kpi-lbl">Visualizações</div>
           <div class="kpi-val num" id="kpiViewsVal"></div>
           <div class="kpi-sub">${pubVideos.length} vídeos publicados</div>
         </div>
-        <div class="kpi">
+        <div class="kpi ${activeMetric === 'ivv' ? 'kpi-selected' : ''}" onclick="selectTimelineMetric('ivv')">
           <div class="kpi-lbl" title="Índice de Views por Vídeo — Meta oficial: 1.000 em CADA canal">IVV (Meta: 1.000)</div>
           <div class="kpi-val num" id="kpiIvvVal" style="color:${ivvColor};"></div>
           <div style="height:4px;background:rgba(255,255,255,0.08);border-radius:99px;margin-top:8px;overflow:hidden;">
@@ -1676,17 +1731,17 @@
           </div>
           <div class="kpi-sub num">${ivvSubText}</div>
         </div>
-        <div class="kpi">
+        <div class="kpi ${activeMetric === 'subscribers' ? 'kpi-selected' : ''}" onclick="selectTimelineMetric('subscribers')">
           <div class="kpi-lbl">Inscritos</div>
           <div class="kpi-val num" id="kpiSubsVal"></div>
           <div class="kpi-sub">${activeChannel === "ALL" ? chs.length + " canais ativos" : "Base do canal"}</div>
         </div>
-        <div class="kpi">
+        <div class="kpi ${activeMetric === 'likes' ? 'kpi-selected' : ''}" onclick="selectTimelineMetric('likes')">
           <div class="kpi-lbl">Curtidas</div>
           <div class="kpi-val num" id="kpiLikesVal"></div>
           <div class="kpi-sub">Total acumulado</div>
         </div>
-        <div class="kpi">
+        <div class="kpi ${activeMetric === 'engagement' ? 'kpi-selected' : ''}" onclick="selectTimelineMetric('engagement')">
           <div class="kpi-lbl">Engajamento</div>
           <div class="kpi-val num">${Number(eng || 0).toFixed(2)}%</div>
           <div class="kpi-sub">(Likes + 2×Com.) / Views</div>
@@ -1697,6 +1752,244 @@
       setOdometer("kpiIvvVal", ivv);
       setOdometer("kpiSubsVal", subs);
       setOdometer("kpiLikesVal", likes);
+    }
+
+    const METRIC_META = {
+      views:       { label: "Visualizações", color: "#38bdf8", rgb: "56, 189, 248", suffix: "" },
+      subscribers: { label: "Inscritos",     color: "#a855f7", rgb: "168, 85, 247", suffix: "" },
+      likes:       { label: "Curtidas",      color: "#f43f5e", rgb: "244, 63, 94",  suffix: "" },
+      ivv:         { label: "IVV (Meta: 1.000)", color: "#22c55e", rgb: "34, 197, 94", suffix: "" },
+      engagement:  { label: "Engajamento (%)", color: "#f59e0b", rgb: "245, 158, 11", suffix: "%" }
+    };
+
+    function selectTimelineMetric(metric) {
+      activeMetric = metric;
+      document.querySelectorAll(".metric-tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.metric === metric);
+      });
+      renderKPIs();
+      renderTimelineChart();
+    }
+
+    function recordLiveMetricSnapshots(d) {
+      if (!d) return;
+      const KEY = "mb_metric_history_v1";
+      let hist = {};
+      try { hist = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (_) {}
+      const now = Date.now();
+      const nowLbl = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+      const pushSnap = (scopeKey, point) => {
+        const arr = hist[scopeKey] || [];
+        const last = arr[arr.length - 1];
+        const changed = !last || last.views !== point.views || last.subscribers !== point.subscribers || last.likes !== point.likes;
+        if (!last || (now - last.ts >= 5 * 60 * 1000) || (changed && now - last.ts >= 60 * 1000)) {
+          arr.push({ ts: now, label: nowLbl, ...point });
+          hist[scopeKey] = arr.slice(-48);
+        }
+      };
+
+      const allPub = (d.all_videos || []).filter(isPublicVideo);
+      const totV = d.totals?.views || 0;
+      const totL = d.totals?.likes || 0;
+      const totS = d.totals?.subscribers || 0;
+      const totIvv = allPub.length ? Math.round(totV / allPub.length) : 0;
+      const totEng = Number(d.totals?.avg_engagement_pct ?? d.totals?.engagement_rate ?? 0);
+      pushSnap("ALL", { views: totV, subscribers: totS, likes: totL, ivv: totIvv, engagement: totEng });
+
+      for (const c of (d.channels || [])) {
+        const cp = (c.videos || []).filter(isPublicVideo);
+        const cv = c.total_views || 0;
+        const cl = c.total_likes || 0;
+        const cs = c.subscribers || 0;
+        const civv = cp.length ? Math.round(cv / cp.length) : 0;
+        const ceng = Number(c.avg_engagement_pct ?? c.engagement_pct ?? c.engagement_rate ?? 0);
+        pushSnap(c.key, { views: cv, subscribers: cs, likes: cl, ivv: civv, engagement: ceng });
+      }
+      try { localStorage.setItem(KEY, JSON.stringify(hist)); } catch (_) {}
+    }
+
+    function buildTimelineSeries() {
+      const chs = DATA?.channels || [];
+      const scopedPub = getScopedVideos()
+        .filter(isPublicVideo)
+        .filter(v => v.published_at)
+        .sort((a, b) => new Date(a.published_at).getTime() - new Date(b.published_at).getTime());
+
+      let curViews = 0, curSubs = 0, curLikes = 0, curEng = 0;
+      if (activeChannel === "ALL") {
+        curViews = DATA?.totals?.views || 0;
+        curSubs = DATA?.totals?.subscribers || 0;
+        curLikes = DATA?.totals?.likes || 0;
+        curEng = Number(DATA?.totals?.avg_engagement_pct ?? DATA?.totals?.engagement_rate ?? 0);
+      } else {
+        const c = chs.find(x => x.key === activeChannel) || {};
+        curViews = c.total_views || 0;
+        curSubs = c.subscribers || 0;
+        curLikes = c.total_likes || 0;
+        curEng = Number(c.avg_engagement_pct ?? c.engagement_pct ?? c.engagement_rate ?? 0);
+      }
+      const curIvv = scopedPub.length ? Math.round(curViews / scopedPub.length) : 0;
+
+      // Group published videos chronologically by day (or by time if all on 1 day) to build real cumulative upward curve
+      const points = [];
+      const dayKeys = new Set(scopedPub.map(v => {
+        const dt = new Date(v.published_at);
+        return isNaN(dt) ? "" : dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+      }).filter(Boolean));
+      const useTimeBuckets = dayKeys.size <= 1;
+
+      let cumV = 0, cumL = 0, cumC = 0, cumN = 0;
+      const bucketMap = new Map();
+      for (const v of scopedPub) {
+        const dt = new Date(v.published_at);
+        if (isNaN(dt)) continue;
+        cumV += Number(v.views || 0);
+        cumL += Number(v.likes || 0);
+        cumC += Number(v.comments || 0);
+        cumN += 1;
+        const lbl = useTimeBuckets
+          ? dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + " " + dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+          : dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+        const ratio = curViews > 0 ? Math.min(1, cumV / curViews) : (scopedPub.length ? cumN / scopedPub.length : 1);
+        bucketMap.set(lbl, {
+          label: lbl,
+          views: cumV,
+          likes: cumL,
+          subscribers: Math.round(curSubs * ratio),
+          ivv: cumN > 0 ? Math.round(cumV / cumN) : 0,
+          engagement: cumV > 0 ? Math.round(((cumL + cumC * 2) / cumV) * 10000) / 100 : 0
+        });
+      }
+
+      if (bucketMap.size > 0) {
+        points.push({ label: "Início", views: 0, likes: 0, subscribers: 0, ivv: 0, engagement: 0 });
+        for (const pt of bucketMap.values()) points.push(pt);
+      }
+
+      // Append live session snapshots captured in real time
+      try {
+        const hist = JSON.parse(localStorage.getItem("mb_metric_history_v1") || "{}");
+        const snaps = hist[activeChannel] || [];
+        for (const s of snaps.slice(-6)) {
+          const last = points[points.length - 1];
+          if (!last || last.views !== s.views || last.subscribers !== s.subscribers || last.likes !== s.likes) {
+            points.push({ label: s.label, views: s.views, likes: s.likes, subscribers: s.subscribers, ivv: s.ivv, engagement: s.engagement });
+          }
+        }
+      } catch (_) {}
+
+      // Always end cleanly at exact live "Agora"
+      const lastPt = points[points.length - 1];
+      if (!lastPt || lastPt.label !== "Agora") {
+        points.push({
+          label: "Agora",
+          views: curViews,
+          likes: curLikes,
+          subscribers: curSubs,
+          ivv: curIvv,
+          engagement: Math.round(curEng * 100) / 100
+        });
+      }
+      if (points.length === 1) {
+        points.unshift({ label: "Início", views: 0, likes: 0, subscribers: 0, ivv: 0, engagement: 0 });
+      }
+      return points;
+    }
+
+    function renderTimelineChart() {
+      const canvas = document.getElementById("timelineChart");
+      if (!canvas || !DATA) return;
+      const meta = METRIC_META[activeMetric] || METRIC_META.views;
+      const chObj = (DATA.channels || []).find(c => c.key === activeChannel);
+      const titleEl = document.getElementById("timelineTitle");
+      if (titleEl) {
+        titleEl.textContent = activeChannel === "ALL"
+          ? `Evolução no Tempo · Todos os Canais (${meta.label})`
+          : `Evolução no Tempo · ${chObj?.name || activeChannel} (${meta.label})`;
+      }
+
+      const series = buildTimelineSeries();
+      const labels = series.map(p => p.label);
+      const values = series.map(p => Number(p[activeMetric] || 0));
+
+      const ctx = canvas.getContext("2d");
+      const grad = ctx.createLinearGradient(0, 0, 0, 240);
+      grad.addColorStop(0, `rgba(${meta.rgb}, 0.34)`);
+      grad.addColorStop(1, `rgba(${meta.rgb}, 0.01)`);
+
+      const datasets = [{
+        label: meta.label,
+        data: values,
+        borderColor: meta.color,
+        backgroundColor: grad,
+        borderWidth: 2.5,
+        fill: true,
+        tension: 0.36,
+        pointRadius: 3.5,
+        pointHoverRadius: 6,
+        pointBackgroundColor: meta.color,
+        pointBorderColor: "#050508",
+        pointBorderWidth: 1.5
+      }];
+
+      if (activeMetric === "ivv") {
+        datasets.push({
+          label: "Meta IVV (1.000)",
+          data: labels.map(() => 1000),
+          borderColor: "rgba(34, 197, 94, 0.55)",
+          borderWidth: 1.5,
+          borderDash: [6, 5],
+          pointRadius: 0,
+          fill: false
+        });
+      }
+
+      if (timelineChartInstance) timelineChartInstance.destroy();
+      timelineChartInstance = new Chart(canvas, {
+        type: "line",
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          animation: { duration: 480, easing: "easeOutQuart" },
+          plugins: {
+            legend: { display: activeMetric === "ivv", labels: { color: "#a8a8b3", boxWidth: 12, font: { size: 11, family: "Inter" } } },
+            tooltip: {
+              backgroundColor: "rgba(14, 14, 20, 0.92)",
+              borderColor: "rgba(255, 255, 255, 0.16)",
+              borderWidth: 1,
+              titleColor: "#fafafa",
+              bodyColor: "#d4d4d8",
+              padding: 10,
+              callbacks: {
+                label: (ctx) => {
+                  const val = ctx.parsed.y;
+                  return ` ${ctx.dataset.label}: ${meta.suffix ? Number(val).toFixed(2) + "%" : fmt(val)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              border: { display: false },
+              ticks: { color: "#9ca3af", font: { size: 11, family: "Inter" }, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: "rgba(255, 255, 255, 0.06)" },
+              border: { display: false },
+              ticks: {
+                color: "#787885",
+                font: { size: 11, family: "Inter" },
+                callback: (v) => meta.suffix ? v + "%" : fmt(v)
+              }
+            }
+          }
+        }
+      });
     }
 
     function renderChart() {
@@ -2490,6 +2783,7 @@
       renderBadges();
       renderProducing();
       renderKPIs();
+      renderTimelineChart();
       renderChart();
       renderBestVideo();
       renderPublished();
@@ -2664,6 +2958,7 @@
           }
         }
         DATA = d;
+        recordLiveMetricSnapshots(d);
         checkAndNotifyChanges(d);
         document.getElementById("updatedAt").textContent = `Atualizado: ${d.updated_at || d.generated_at || "agora"}`;
         const intervalMs = (d.refresh_interval_sec || 30) * 1000;
