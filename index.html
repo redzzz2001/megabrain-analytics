@@ -1168,6 +1168,8 @@
       }
 
       const ivv = pubVideos.length > 0 ? Math.round(views / pubVideos.length) : 0;
+      const ivvPct = Math.min(100, Math.round((ivv / 1000) * 100));
+      const ivvColor = ivv >= 1000 ? "var(--green)" : "var(--blue)";
 
       document.getElementById("kpiGrid").innerHTML = `
         <div class="kpi">
@@ -1176,9 +1178,12 @@
           <div class="kpi-sub">${pubVideos.length} vídeos publicados</div>
         </div>
         <div class="kpi">
-          <div class="kpi-lbl" title="Índice de Views por Vídeo (Média de views por vídeo publicado)">IVV (Views/Vídeo)</div>
-          <div class="kpi-val num">${fmt(ivv)}</div>
-          <div class="kpi-sub">Média por vídeo publicado</div>
+          <div class="kpi-lbl" title="Índice de Views por Vídeo — Meta oficial: 1.000">IVV (Meta: 1.000)</div>
+          <div class="kpi-val num" style="color:${ivvColor};">${fmt(ivv)}</div>
+          <div style="height:4px;background:rgba(255,255,255,0.08);border-radius:99px;margin-top:8px;overflow:hidden;">
+            <div style="height:100%;width:${ivvPct}%;background:${ivvColor};border-radius:99px;transition:width .3s;"></div>
+          </div>
+          <div class="kpi-sub num">${ivvPct}% da meta de 1.000/vídeo</div>
         </div>
         <div class="kpi">
           <div class="kpi-lbl">Inscritos</div>
@@ -1444,8 +1449,8 @@
                 <div class="ch-stat-val">${fmt(c.total_views)}</div>
               </div>
               <div>
-                <div class="ch-stat-lbl" title="Índice de Views por Vídeo">IVV</div>
-                <div class="ch-stat-val" style="color:var(--blue);">${fmt(chIvv)}</div>
+                <div class="ch-stat-lbl" title="Índice de Views por Vídeo (Meta: 1.000)">IVV</div>
+                <div class="ch-stat-val" style="color:${chIvv >= 1000 ? 'var(--green)' : 'var(--blue)'};">${fmt(chIvv)}</div>
               </div>
               <div>
                 <div class="ch-stat-lbl">Inscritos</div>
