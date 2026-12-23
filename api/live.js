@@ -9,12 +9,13 @@ export default async function handler(req, res) {
       res.setHeader("Cache-Control", "no-store");
     }
 
-    const [baseResp, resResp, histResp, bossResp, visResp] = await Promise.all([
+    const [baseResp, resResp, histResp, bossResp, visResp, castResp] = await Promise.all([
       fetch("https://raw.githubusercontent.com/redzzz2001/megabrain-analytics/data/dashboard_data.json?t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0" } }),
       fetch("https://raw.githubusercontent.com/redzzz2001/canal-e-se-25d/main/video-engine-25d/data/daily_research.json?t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0" } }).catch(() => ({ ok: false })),
       fetch("https://raw.githubusercontent.com/redzzz2001/canal-e-se-25d/main/video-engine-25d/data/episodes_history.json?t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0" } }).catch(() => ({ ok: false })),
       fetch("https://raw.githubusercontent.com/redzzz2001/canal-e-se-25d/main/video-engine-25d/data/boss_decisions.json?t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0" } }).catch(() => ({ ok: false })),
-      fetch("https://raw.githubusercontent.com/redzzz2001/canal-e-se-25d/main/video-engine-25d/data/visual_inspector_log.json?t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0" } }).catch(() => ({ ok: false }))
+      fetch("https://raw.githubusercontent.com/redzzz2001/canal-e-se-25d/main/video-engine-25d/data/visual_inspector_log.json?t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0" } }).catch(() => ({ ok: false })),
+      fetch("https://raw.githubusercontent.com/redzzz2001/canal-e-se-25d/main/video-engine-25d/data/voice_casting_log.json?t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0" } }).catch(() => ({ ok: false }))
     ]);
     if (!baseResp.ok) throw new Error("Base JSON fetch failed: " + baseResp.status);
     const data = await baseResp.json();
@@ -22,6 +23,7 @@ export default async function handler(req, res) {
     const epHistory = histResp && histResp.ok ? await histResp.json().catch(() => null) : null;
     const boss = bossResp && bossResp.ok ? await bossResp.json().catch(() => null) : null;
     const visual_qc = visResp && visResp.ok ? await visResp.json().catch(() => null) : null;
+    const voice_casting = castResp && castResp.ok ? await castResp.json().catch(() => null) : null;
 
     const ytKey = process.env.YT_API_KEY || "";
     const channels = data.channels || [];
@@ -526,6 +528,7 @@ export default async function handler(req, res) {
       research: research || data.research || null,
       boss: boss || null,
       visual_qc: visual_qc || null,
+      voice_casting: voice_casting || null,
       producing,
       producing_ok: producingOk
     });
