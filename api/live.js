@@ -1,6 +1,6 @@
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Cache-Control", "s-maxage=90, stale-while-revalidate=30");
+  res.setHeader("Cache-Control", "s-maxage=25, stale-while-revalidate=10");
 
   try {
     const baseResp = await fetch(
@@ -139,6 +139,8 @@ export default async function handler(req, res) {
           id: vid,
           channel_key: ch.key,
           channel_name: ch.name,
+          channel_color: ch.color || "#38bdf8",
+          publish_at: ex.publish_at || null,
           title: lv.title || rs.title || ex.title || "Short",
           url: `https://youtube.com/shorts/${vid}`,
           thumbnail: ex.thumbnail || `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
@@ -148,6 +150,7 @@ export default async function handler(req, res) {
           likes,
           comments,
           duration_sec: ex.duration_sec || 55,
+          engagement_pct: views > 0 ? Math.round(((likes + comments * 2) / views) * 10000) / 100 : 0,
           engagement_rate: views > 0 ? Math.round(((likes + comments * 2) / views) * 10000) / 100 : 0
         });
       }
@@ -165,6 +168,7 @@ export default async function handler(req, res) {
         total_views: totalViews,
         total_likes: totalLikes,
         total_comments: totalComments,
+        engagement_pct: totalViews > 0 ? Math.round(((totalLikes + totalComments * 2) / totalViews) * 10000) / 100 : 0,
         engagement_rate: totalViews > 0 ? Math.round(((totalLikes + totalComments * 2) / totalViews) * 10000) / 100 : 0,
         best_video: mergedVideos[0] || null,
         videos: mergedVideos
@@ -189,7 +193,7 @@ export default async function handler(req, res) {
       generated_at: brtStr,
       updated_at: brtStr + " (Brasília • Ao Vivo)",
       updated_at_ts: Math.floor(Date.now() / 1000),
-      refresh_interval_sec: 150,
+      refresh_interval_sec: 30,
       collector_mode: "vercel_live_2m30s",
       totals: {
         ...(data.totals || {}),
