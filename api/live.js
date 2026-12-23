@@ -3,12 +3,13 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "s-maxage=25, stale-while-revalidate=10");
 
   try {
-    const baseResp = await fetch(
-      "https://raw.githubusercontent.com/redzzz2001/megabrain-analytics/data/dashboard_data.json?t=" + Date.now(),
-      { headers: { "User-Agent": "MegaBrain-Analytics/2.0" } }
-    );
+    const [baseResp, resResp] = await Promise.all([
+      fetch("https://raw.githubusercontent.com/redzzz2001/megabrain-analytics/data/dashboard_data.json?t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0" } }),
+      fetch("https://raw.githubusercontent.com/redzzz2001/megabrain-analytics/data/daily_research.json?t=" + Date.now(), { headers: { "User-Agent": "MegaBrain-Analytics/2.0" } }).catch(() => ({ ok: false }))
+    ]);
     if (!baseResp.ok) throw new Error("Base JSON fetch failed: " + baseResp.status);
     const data = await baseResp.json();
+    const research = resResp && resResp.ok ? await resResp.json().catch(() => null) : null;
 
     const parsePtNumber = (str) => {
       if (!str) return null;
@@ -208,7 +209,8 @@ export default async function handler(req, res) {
       },
       best_video_overall: allVideos[0] || null,
       channels: updatedChannels,
-      all_videos: allVideos
+      all_videos: allVideos,
+      research: research || data.research || null
     };
 
     return res.status(200).json(out);
