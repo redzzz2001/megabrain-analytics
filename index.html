@@ -323,6 +323,35 @@
       margin-top: 4px;
     }
 
+    /* ===== YOUTUBE STUDIO ROLLING ODOMETER ===== */
+    .odo {
+      display: inline-flex;
+      align-items: baseline;
+      line-height: 1.15;
+    }
+    .odo-slot {
+      display: inline-block;
+      height: 1.15em;
+      overflow: hidden;
+      vertical-align: bottom;
+    }
+    .odo-strip {
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .odo-strip span {
+      display: block;
+      height: 1.15em;
+      line-height: 1.15em;
+      text-align: center;
+    }
+    .odo-sep {
+      display: inline-block;
+      line-height: 1.15em;
+    }
+
     /* ===== PANELS & GRIDS ===== */
     .grid-2 {
       display: grid;
@@ -1151,6 +1180,48 @@
       renderAll();
     }
 
+    const prevKpiVals = {};
+
+    function setOdometer(elId, numValue) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      const targetStr = fmt(numValue);
+      const prevStr = prevKpiVals[elId] || "0".repeat(targetStr.replace(/\D/g, "").length);
+      prevKpiVals[elId] = targetStr;
+
+      // Build digit reels starting at previous digits, then roll smoothly to target digits
+      const prevDigits = prevStr.replace(/\D/g, "");
+      const currDigits = targetStr.replace(/\D/g, "");
+      let dIdx = 0;
+      let html = `<span class="odo">`;
+      for (const ch of targetStr) {
+        if (/\d/.test(ch)) {
+          const offset = currDigits.length - prevDigits.length;
+          const pIdx = dIdx - offset;
+          const startD = (pIdx >= 0 && pIdx < prevDigits.length) ? parseInt(prevDigits[pIdx], 10) : 0;
+          const endD = parseInt(ch, 10);
+          html += `<span class="odo-slot"><span class="odo-strip" data-end="${endD}" style="transform:translateY(-${startD * 10}%)">` +
+            `<span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span>` +
+            `</span></span>`;
+          dIdx++;
+        } else {
+          html += `<span class="odo-sep">${ch}</span>`;
+        }
+      }
+      html += `</span>`;
+      el.innerHTML = html;
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          el.querySelectorAll(".odo-strip").forEach((strip, idx) => {
+            const endD = parseInt(strip.dataset.end || "0", 10);
+            strip.style.transitionDelay = `${idx * 35}ms`;
+            strip.style.transform = `translateY(-${endD * 10}%)`;
+          });
+        });
+      });
+    }
+
     function renderKPIs() {
       const chs = DATA?.channels || [];
       const scoped = getScopedVideos();
@@ -1184,25 +1255,25 @@
       document.getElementById("kpiGrid").innerHTML = `
         <div class="kpi">
           <div class="kpi-lbl">Visualizações</div>
-          <div class="kpi-val num">${fmt(views)}</div>
+          <div class="kpi-val num" id="kpiViewsVal"></div>
           <div class="kpi-sub">${pubVideos.length} vídeos publicados</div>
         </div>
         <div class="kpi">
           <div class="kpi-lbl" title="Índice de Views por Vídeo — Meta oficial: 1.000 em CADA canal">IVV (Meta: 1.000)</div>
-          <div class="kpi-val num" style="color:${ivvColor};">${fmt(ivv)}</div>
+          <div class="kpi-val num" id="kpiIvvVal" style="color:${ivvColor};"></div>
           <div style="height:4px;background:rgba(255,255,255,0.08);border-radius:99px;margin-top:8px;overflow:hidden;">
-            <div style="height:100%;width:${ivvPct}%;background:${ivvColor};border-radius:99px;transition:width .3s;"></div>
+            <div style="height:100%;width:${ivvPct}%;background:${ivvColor};border-radius:99px;transition:width .6s ease;"></div>
           </div>
           <div class="kpi-sub num">${ivvSubText}</div>
         </div>
         <div class="kpi">
           <div class="kpi-lbl">Inscritos</div>
-          <div class="kpi-val num">${fmt(subs)}</div>
+          <div class="kpi-val num" id="kpiSubsVal"></div>
           <div class="kpi-sub">${activeChannel === "ALL" ? chs.length + " canais ativos" : "Base do canal"}</div>
         </div>
         <div class="kpi">
           <div class="kpi-lbl">Curtidas</div>
-          <div class="kpi-val num">${fmt(likes)}</div>
+          <div class="kpi-val num" id="kpiLikesVal"></div>
           <div class="kpi-sub">Total acumulado</div>
         </div>
         <div class="kpi">
@@ -1211,6 +1282,11 @@
           <div class="kpi-sub">(Likes + 2×Com.) / Views</div>
         </div>
       `;
+
+      setOdometer("kpiViewsVal", views);
+      setOdometer("kpiIvvVal", ivv);
+      setOdometer("kpiSubsVal", subs);
+      setOdometer("kpiLikesVal", likes);
     }
 
     function renderChart() {
