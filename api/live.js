@@ -451,7 +451,7 @@ export default async function handler(req, res) {
           let elapsedSec = 0;
           const startedMs = j.started_at ? new Date(j.started_at).getTime() : nowMs;
           let stepStartMs = startedMs;
-          const expectedMins = chKey === "pt-BR-reddit" ? 4.0 : 22.0;
+          const expectedMins = chKey === "pt-BR-reddit" ? 4.0 : 33.0;
 
           if (j.status === "completed") {
             percent = 100;
