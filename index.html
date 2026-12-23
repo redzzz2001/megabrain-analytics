@@ -2353,24 +2353,29 @@
       const queuedItems = rawItems.filter(it => it.status === "queued");
       const incomingIds = new Set(incomingActive.map(it => String(it.job_id || it.channel_key)));
 
-      // 1. Detect jobs that were active before and just finished (disappeared from in_progress)
+      // 1. Only drop missing jobs quietly after 3 consecutive misses (NEVER fake-celebrate on a 1-poll API hiccup!)
       for (const [jobId, st] of prodState.entries()) {
         if (st.phase === "active" && !incomingIds.has(jobId)) {
-          triggerPostedEvanescence(jobId);
+          st.missCount = (st.missCount || 0) + 1;
+          if (st.missCount >= 3) {
+            prodState.delete(jobId);
+            removeCardWithSmoothFLIP(jobId);
+          }
+        } else if (st.phase === "active") {
+          st.missCount = 0;
         }
       }
 
-      // 2. Merge incoming active/completed jobs without destroying smooth state
+      // 2. Merge incoming active/completed jobs — ONLY celebrate when GitHub EXPLICITLY confirms status === "completed"!
       for (const it of incomingActive) {
         const jobId = String(it.job_id || it.channel_key);
-        // NEVER hide an in_progress job! Only skip completed jobs that already evanesced.
         if (it.status === "completed" && vanishedJobIds.has(jobId)) continue;
         if (it.status === "in_progress" && vanishedJobIds.has(jobId)) vanishedJobIds.delete(jobId);
 
         const existing = prodState.get(jobId);
         if (it.status === "completed") {
           if (!existing) {
-            prodState.set(jobId, { ...it, job_id: jobId, displayPct: 92, phase: "active" });
+            prodState.set(jobId, { ...it, job_id: jobId, displayPct: 92, phase: "active", missCount: 0 });
             setTimeout(() => triggerPostedEvanescence(jobId), 350);
           } else if (existing.phase === "active") {
             triggerPostedEvanescence(jobId);
@@ -2378,8 +2383,9 @@
         } else {
           if (!existing) {
             const startPct = Math.max(3, Number(it.percent || 8) - 1.2);
-            prodState.set(jobId, { ...it, job_id: jobId, displayPct: startPct, phase: "active" });
+            prodState.set(jobId, { ...it, job_id: jobId, displayPct: startPct, phase: "active", missCount: 0 });
           } else if (existing.phase === "active") {
+            existing.missCount = 0;
             existing.percent = Math.max(existing.percent || 0, Number(it.percent || 0));
             existing.stage = it.stage || existing.stage;
             existing.step_started_at_ms = it.step_started_at_ms || existing.step_started_at_ms;
