@@ -211,8 +211,8 @@
       margin-left: var(--sidebar-w);
       flex: 1;
       min-width: 0;
-      padding: 24px 28px 56px;
-      max-width: 1320px;
+      width: calc(100% - var(--sidebar-w));
+      padding: 24px 32px 56px;
     }
 
     .topbar {
@@ -621,7 +621,7 @@
     /* ===== CHANNELS GRID ===== */
     .channels-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
       gap: 14px;
     }
     .ch-card {
