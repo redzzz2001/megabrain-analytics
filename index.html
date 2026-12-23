@@ -255,10 +255,8 @@
     /* ===== CHANNEL FILTER PILLS ===== */
     .ch-filter {
       display: flex;
+      flex-wrap: wrap;
       gap: 6px;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
       padding-bottom: 4px;
       margin-bottom: 22px;
     }
@@ -720,6 +718,11 @@
       .main {
         margin-left: var(--rail-w);
         padding: 16px 14px 44px;
+      }
+      .ch-filter {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
       }
       .topbar { margin-bottom: 14px; gap: 8px; }
       .page-title { font-size: 18px; }
