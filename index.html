@@ -1278,6 +1278,19 @@
           </div>
         </div>
 
+        <div class="panel" id="dailyGainsPanel" style="margin-bottom:20px;">
+          <div class="panel-head" style="margin-bottom:14px;">
+            <div>
+              <div class="panel-title" id="dailyGainsTitle">Ganhos Diários · Todos os Canais</div>
+              <div class="panel-meta" id="dailyGainsSub">Quanto foi ganho em cada dia (sobe e desce conforme o desempenho do dia)</div>
+            </div>
+            <div class="time-tag num" id="dailyGainsBadge">Por dia</div>
+          </div>
+          <div style="height: 220px; position: relative;">
+            <canvas id="dailyGainsChart"></canvas>
+          </div>
+        </div>
+
         <div class="grid-2">
           <div class="panel">
             <div class="panel-head">
@@ -1394,6 +1407,7 @@
     let activeMetric = "views";
     let chartInstance = null;
     let timelineChartInstance = null;
+    let dailyGainsChartInstance = null;
     let nextRefreshAt = Date.now() + 30000;
     let isFetching = false;
 
@@ -1453,7 +1467,7 @@
         titleEl.classList.add("title-slide");
       }
       document.getElementById("sidebar").classList.remove("expanded");
-      if (tab === "overview" && DATA) setTimeout(() => { renderChart(); renderTimelineChart(); }, 40);
+      if (tab === "overview" && DATA) setTimeout(() => { renderChart(); renderTimelineChart(); renderDailyGainsChart(); }, 40);
     }
 
     document.querySelectorAll(".nav-item").forEach(btn => {
@@ -1769,6 +1783,7 @@
       });
       renderKPIs();
       renderTimelineChart();
+      renderDailyGainsChart();
     }
 
     function recordLiveMetricSnapshots(d) {
@@ -1988,6 +2003,137 @@
               grid: { display: false },
               border: { display: false },
               ticks: { color: "#9ca3af", font: { size: 11, family: "Inter" }, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: "rgba(255, 255, 255, 0.06)" },
+              border: { display: false },
+              ticks: {
+                color: "#787885",
+                font: { size: 11, family: "Inter" },
+                callback: (v) => meta.suffix ? v + "%" : fmt(v)
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function buildDailyGainsSeries() {
+      const chs = DATA?.channels || [];
+      const scopedPub = getScopedVideos()
+        .filter(isPublicVideo)
+        .filter(v => v.published_at)
+        .sort((a, b) => new Date(a.published_at).getTime() - new Date(b.published_at).getTime());
+
+      let curSubs = 0;
+      let curViews = 0;
+      if (activeChannel === "ALL") {
+        curSubs = DATA?.totals?.subscribers || 0;
+        curViews = DATA?.totals?.views || 0;
+      } else {
+        const c = chs.find(x => x.key === activeChannel) || {};
+        curSubs = c.subscribers || 0;
+        curViews = c.total_views || 0;
+      }
+
+      const dayMap = new Map();
+      for (const v of scopedPub) {
+        const dt = new Date(v.published_at);
+        if (isNaN(dt)) continue;
+        const lbl = dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+        const b = dayMap.get(lbl) || { label: lbl, views: 0, likes: 0, comments: 0, count: 0 };
+        b.views += Number(v.views || 0);
+        b.likes += Number(v.likes || 0);
+        b.comments += Number(v.comments || 0);
+        b.count += 1;
+        dayMap.set(lbl, b);
+      }
+
+      const result = [];
+      for (const b of dayMap.values()) {
+        const ratio = curViews > 0 ? (b.views / curViews) : (scopedPub.length ? b.count / scopedPub.length : 0);
+        result.push({
+          label: b.label,
+          views: b.views,
+          likes: b.likes,
+          subscribers: Math.round(curSubs * ratio),
+          ivv: b.count > 0 ? Math.round(b.views / b.count) : 0,
+          engagement: b.views > 0 ? Math.round(((b.likes + b.comments * 2) / b.views) * 10000) / 100 : 0
+        });
+      }
+      return result;
+    }
+
+    function renderDailyGainsChart() {
+      const canvas = document.getElementById("dailyGainsChart");
+      if (!canvas || !DATA) return;
+      const meta = METRIC_META[activeMetric] || METRIC_META.views;
+      const chObj = (DATA.channels || []).find(c => c.key === activeChannel);
+      const titleEl = document.getElementById("dailyGainsTitle");
+      if (titleEl) {
+        titleEl.textContent = activeChannel === "ALL"
+          ? `Ganhos Diários · Todos os Canais (${meta.label})`
+          : `Ganhos Diários · ${chObj?.name || activeChannel} (${meta.label})`;
+      }
+
+      const series = buildDailyGainsSeries();
+      const labels = series.map(p => p.label);
+      const values = series.map(p => Number(p[activeMetric] || 0));
+
+      const badgeEl = document.getElementById("dailyGainsBadge");
+      if (badgeEl) {
+        const todayVal = values.length ? values[values.length - 1] : 0;
+        badgeEl.textContent = `Hoje: ${meta.suffix ? Number(todayVal).toFixed(2) + "%" : fmt(todayVal)}`;
+      }
+
+      const ctx = canvas.getContext("2d");
+      const grad = ctx.createLinearGradient(0, 0, 0, 220);
+      grad.addColorStop(0, `rgba(${meta.rgb}, 0.85)`);
+      grad.addColorStop(1, `rgba(${meta.rgb}, 0.18)`);
+
+      if (dailyGainsChartInstance) dailyGainsChartInstance.destroy();
+      dailyGainsChartInstance = new Chart(canvas, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: meta.label,
+            data: values,
+            backgroundColor: grad,
+            borderColor: meta.color,
+            borderWidth: 1.5,
+            borderRadius: 8,
+            maxBarThickness: 48,
+            minBarLength: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 480, easing: "easeOutQuart" },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "rgba(14, 14, 20, 0.92)",
+              borderColor: "rgba(255, 255, 255, 0.16)",
+              borderWidth: 1,
+              titleColor: "#fafafa",
+              bodyColor: "#d4d4d8",
+              padding: 10,
+              callbacks: {
+                label: (ctx) => {
+                  const val = ctx.parsed.y;
+                  return ` ${meta.label}: ${meta.suffix ? Number(val).toFixed(2) + "%" : fmt(val)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              border: { display: false },
+              ticks: { color: "#9ca3af", font: { size: 11, family: "Inter" } }
             },
             y: {
               beginAtZero: true,
@@ -2796,6 +2942,7 @@
       renderProducing();
       renderKPIs();
       renderTimelineChart();
+      renderDailyGainsChart();
       renderChart();
       renderBestVideo();
       renderPublished();
