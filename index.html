@@ -1867,13 +1867,14 @@
         for (const pt of bucketMap.values()) points.push(pt);
       }
 
-      // Append live session snapshots captured in real time
+      // Append live session snapshots captured in real time (never allow downward dips)
       try {
         const hist = JSON.parse(localStorage.getItem("mb_metric_history_v1") || "{}");
         const snaps = hist[activeChannel] || [];
         for (const s of snaps.slice(-6)) {
           const last = points[points.length - 1];
-          if (!last || last.views !== s.views || last.subscribers !== s.subscribers || last.likes !== s.likes) {
+          const isLower = last && (Number(s.views || 0) < Number(last.views || 0));
+          if (!isLower && (!last || s.views > last.views || s.subscribers > last.subscribers || s.likes > last.likes)) {
             points.push({ label: s.label, views: s.views, likes: s.likes, subscribers: s.subscribers, ivv: s.ivv, engagement: s.engagement });
           }
         }
@@ -1893,6 +1894,17 @@
       }
       if (points.length === 1) {
         points.unshift({ label: "Início", views: 0, likes: 0, subscribers: 0, ivv: 0, engagement: 0 });
+      }
+
+      // Strictly monotonic non-decreasing for cumulative metrics (views, likes, subscribers never go down!)
+      let maxV = 0, maxL = 0, maxS = 0;
+      for (const pt of points) {
+        maxV = Math.max(maxV, Number(pt.views || 0));
+        maxL = Math.max(maxL, Number(pt.likes || 0));
+        maxS = Math.max(maxS, Number(pt.subscribers || 0));
+        pt.views = maxV;
+        pt.likes = maxL;
+        pt.subscribers = maxS;
       }
       return points;
     }
