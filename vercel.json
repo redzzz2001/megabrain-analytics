@@ -1,12 +1,17 @@
 {
-  "crons": [
-    {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "megabrain-turno-1": {
+      "schedule": "45 6 * * *",
+      "timezone": "America/Sao_Paulo",
       "path": "/api/trigger?slot=1",
-      "schedule": "0 10 * * *"
+      "requestMethod": "GET"
     },
-    {
+    "megabrain-turno-2": {
+      "schedule": "30 11 * * *",
+      "timezone": "America/Sao_Paulo",
       "path": "/api/trigger?slot=2",
-      "schedule": "30 14 * * *"
+      "requestMethod": "GET"
     }
-  ]
+  }
 }
