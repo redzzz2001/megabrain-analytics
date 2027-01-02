@@ -52,14 +52,10 @@ export default async function handler(req, res) {
     return { workflow: wf, ok: r.ok, status: r.status };
   };
 
+  // Fábrica v5: um único workflow cuida dos 15 canais. 1 = um vídeo por canal por dia (só o turno da manhã); 2 = também o das 11:30.
+  const VIDEOS_POR_DIA = 1;
   const jobs = [];
-  // Slot 1 (06:45 BRT): run Pesquisador on odd days (every 2 days) + Turno 1 (15 channels)
-  const dayBr = new Date(Date.now() - 3 * 3600 * 1000).getUTCDate();
-  if (slot === "1" && dayBr % 2 === 1) {
-    jobs.push(dispatch("daily_researcher.yml"));
-  }
-  jobs.push(dispatch("daily_youtube.yml"));
-  jobs.push(dispatch("daily_reddit.yml"));
+  if (slot === "1" || VIDEOS_POR_DIA >= 2) jobs.push(dispatch("fabrica_v5.yml"));
 
   const results = await Promise.all(jobs);
   return res.status(200).json({
