@@ -25,6 +25,17 @@ export default async function handler(req, res) {
     const visual_qc = visResp && visResp.ok ? await visResp.json().catch(() => null) : null;
     const voice_casting = castResp && castResp.ok ? await castResp.json().catch(() => null) : null;
 
+    // Fábrica v5: um arquivo por canal com o estado de hoje e o histórico
+    const factory = (await Promise.all((data.channels || []).map(async (c) => {
+      try {
+        const r = await fetch(`https://raw.githubusercontent.com/redzzz2001/canal-e-se-25d/main/video-engine-25d/data/fabrica_v5/${encodeURIComponent(c.key)}.json?t=${Date.now()}`, { headers: { "User-Agent": "MegaBrain-Analytics/3.0" } });
+        return r.ok ? await r.json() : { canal: c.key, estado: "aguardando", episodios: [] };
+      } catch (_) { return { canal: c.key, estado: "aguardando", episodios: [] }; }
+    })));
+    const v5Eps = factory.flatMap((f) => (f.episodios || []).map((e) => ({ ...e, channel: e.channel || f.canal })));
+    const allEps = [...((epHistory && epHistory.episodes) || []), ...v5Eps];
+    const v5Ids = v5Eps.map((e) => (String(e.youtube_url || "").match(/([A-Za-z0-9_-]{11})$/) || [])[1]).filter(Boolean);
+
     const ytKey = process.env.YT_API_KEY || "";
     const channels = data.channels || [];
 
@@ -88,8 +99,8 @@ export default async function handler(req, res) {
 
     // 1b. Merge any newly uploaded/scheduled episodes from episodes_history.json (0 YT quota!)
     const histPerChannel = {};
-    if (epHistory && Array.isArray(epHistory.episodes)) {
-      for (const ep of epHistory.episodes) {
+    if (allEps.length) {
+      for (const ep of allEps) {
         const yurl = String(ep.youtube_url || "");
         const m = yurl.match(/(?:youtu\.be\/|v=|shorts\/)([A-Za-z0-9_-]{11})/);
         if (!m) continue;
@@ -451,7 +462,7 @@ export default async function handler(req, res) {
           let elapsedSec = 0;
           const startedMs = j.started_at ? new Date(j.started_at).getTime() : nowMs;
           let stepStartMs = startedMs;
-          const expectedMins = chKey === "pt-BR-reddit" ? 4.0 : 33.0;
+          const expectedMins = 18.0;
 
           if (j.status === "completed") {
             percent = 100;
@@ -529,6 +540,8 @@ export default async function handler(req, res) {
       boss: boss || null,
       visual_qc: visual_qc || null,
       voice_casting: voice_casting || null,
+      factory: factory.map(({ episodios, ...f }) => ({ ...f, total: (episodios || []).length })),
+      v5_ids: v5Ids,
       producing,
       producing_ok: producingOk
     });
